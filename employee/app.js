@@ -175,6 +175,7 @@ let currentSite = null;
 let lastLocation = null;
 let lastDetection = null;
 let sitesData = [];
+let loginSiteId = null; // موقع تسجيل الدخول (site ID)
 let allAttendanceData = [];
 let allLeaveRequests = [];
 let allAllowanceRequests = [];
@@ -624,6 +625,29 @@ function showError(elId, msg) {
 
 // -------- DASHBOARD SYSTEM --------------
 function logout() {
+    // التحقق من أن تسجيل الخروج من نفس موقع تسجيل الدخول
+    if (loginSiteId) {
+        // العثور على الموقع الحالي
+        const currentSite = lastDetectedSite ? lastDetectedSite : null;
+        if (currentSite && currentSite.id !== loginSiteId) {
+            // الموقع الحالي مختلف عن موقع تسجيل الدخول
+            const siteName = currentSite.name || 'موقع غير معروف';
+            const loginSiteName = loginSiteId ? (sitesData.find(s => s.id === loginSiteId)?.name || 'موقع غير معروف') : 'موقع غيرKnown';
+            
+            if (!confirm('⚠️ تنبيه هام:\n\n' +
+                         'أنت تحاول تسجيل الخروج من موقع: ' + siteName + '\n' +
+                         'لكنك سجلت الدخول من موقع: ' + loginSiteName + '\n\n' +
+                         'لضمان دقة نظام الحضور، يفضل تسجيل الخروج من نفس الموقع.\n' +
+                         'هل تريد المضي قدماً في تسجيل الخروج من هذا الموقع مختلف؟')) {
+                return; // إلغاء تسجيل الخروج
+            }
+        }
+    }
+    
+    // مسح موقع تسجيل الدخول
+    loginSiteId = null;
+    
+    // تنظيف الحالة وإعادة التحميل
     AppCache.clearAll();
     localStorage.removeItem('empSession');
     location.reload();
@@ -1664,6 +1688,8 @@ async function handleCheckIn() {
             playSuccessSound(); // Play success sound
             vibrateSuccess(); // Vibrate for success
             setAppState('in', payload.checkIn);
+            // تخزين موقع تسجيل الدخول للحفاظ على اتساق الموقع
+            loginSiteId = lastDetectedSite ? lastDetectedSite.id : null;
             initSystem();
         } else if (result.duplicateEntry) {
             // Duplicate entry detected (same timestamp) - show warning but no error sound needed
