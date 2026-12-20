@@ -477,28 +477,21 @@ function formatDate(isoString) {
     return formatCairoDate(isoString);
 }
 
-// Helper: Calculate overtime hours after overtimeStartTime (default: 19:00)
-function calculateOvertimeHours(checkIn, checkOut, overtimeStartTime = "19:00") {
+// Helper: Calculate overtime hours after employee exceeds regularHours (default: 8 hours from check-in)
+function calculateOvertimeHours(checkIn, checkOut, regularHours = 8) {
     if (!checkIn || !checkOut) return 0;
     try {
-        const outStr = String(checkOut);
-        const inStr = String(checkIn);
-        const outMatch = outStr.match(/(?:T|\b)(\d{2}):(\d{2})/);
-        if (!outMatch) return 0;
-        const checkoutTotalMins = parseInt(outMatch[1], 10) * 60 + parseInt(outMatch[2], 10);
+        const checkInDate = new Date(checkIn);
+        const checkOutDate = new Date(checkOut);
+        if (isNaN(checkInDate.getTime()) || isNaN(checkOutDate.getTime())) return 0;
 
-        const [otH, otM] = (overtimeStartTime || "19:00").split(':').map(n => parseInt(n, 10) || 0);
-        const otStartTotalMins = otH * 60 + otM;
+        const workedMs = checkOutDate.getTime() - checkInDate.getTime();
+        const parsedRegular = parseFloat(regularHours);
+        const thresholdMs = (parsedRegular > 0 ? parsedRegular : 8) * 36e5;
 
-        let checkinTotalMins = 0;
-        const inMatch = inStr.match(/(?:T|\b)(\d{2}):(\d{2})/);
-        if (inMatch) {
-            checkinTotalMins = parseInt(inMatch[1], 10) * 60 + parseInt(inMatch[2], 10);
-        }
-
-        const effectiveStartMins = Math.max(otStartTotalMins, checkinTotalMins);
-        if (checkoutTotalMins > effectiveStartMins) {
-            return parseFloat(((checkoutTotalMins - effectiveStartMins) / 60).toFixed(2));
+        if (workedMs > thresholdMs) {
+            const overtimeHours = parseFloat(((workedMs - thresholdMs) / 36e5).toFixed(2));
+            return overtimeHours > 0 ? overtimeHours : 0;
         }
     } catch (e) {
         console.error("calculateOvertimeHours error:", e);
@@ -1301,7 +1294,7 @@ async function generateEmployeeDetailedReport() {
     const afterWorkOvertimeDates = new Set();
     sortedRecords.forEach(record => {
         const dateKey = record.checkIn ? record.checkIn.slice(0, 10) : '';
-        if (dateKey && calculateOvertimeHours(record.checkIn, record.checkOut, appSettings.overtimeStartTime || "19:00") > 0) {
+        if (dateKey && record.status !== 'no_checkout' && calculateOvertimeHours(record.checkIn, record.checkOut) > 0) {
             afterWorkOvertimeDates.add(dateKey);
         }
     });
@@ -1458,7 +1451,7 @@ async function generateEmployeeDetailedReport() {
                     transportDisplay = `<span style="text-decoration: line-through; color: var(--text-muted); font-size: 0.8rem;">${originalTransport.toFixed(2)}</span> <span style="color: var(--danger); font-weight: bold;">${currentTransport.toFixed(2)} ج.م</span>`;
                 }
 
-                const isAfterWork = calculateOvertimeHours(record.checkIn, record.checkOut, appSettings.overtimeStartTime || "19:00") > 0;
+                const isAfterWork = record.status !== 'no_checkout' && calculateOvertimeHours(record.checkIn, record.checkOut) > 0;
                 const afterWorkDisplay = isAfterWork ? `<span style="color:#3b82f6; font-weight:bold;">نعم ✓</span>` : '-';
 
                 detailedHtml.push(`
@@ -1690,8 +1683,8 @@ async function generateReport() {
 
         const empStats = reportAcc[empId];
 
-        // Track days with checkout after overtimeStartTime (default 19:00)
-        if (recordDate && calculateOvertimeHours(record.checkIn, record.checkOut, appSettings.overtimeStartTime || "19:00") > 0) {
+        // Track days where employee worked more than 8 hours
+        if (recordDate && record.status !== 'no_checkout' && calculateOvertimeHours(record.checkIn, record.checkOut) > 0) {
             empStats.afterWorkOvertimeDates.add(recordDate);
         }
 
@@ -3438,17 +3431,13 @@ function renderSettings(data) {
     // Ensure time values are in HH:mm format for input[type="time"]
     let start = data.workStartTime || "09:00";
     let end = data.workEndTime || "17:00";
-    let overtimeStart = data.overtimeStartTime || "19:00";
 
     // Basic normalization just in case
     if (start.match(/^\d:\d\d$/)) start = "0" + start;
     if (end.match(/^\d:\d\d$/)) end = "0" + end;
-    if (overtimeStart.match(/^\d:\d\d$/)) overtimeStart = "0" + overtimeStart;
 
     document.getElementById('setWorkStartTime').value = start;
     document.getElementById('setWorkEndTime').value = end;
-    const elOtStart = document.getElementById('setOvertimeStartTime');
-    if (elOtStart) elOtStart.value = overtimeStart;
 
     // Email Dashboard settings
     document.getElementById('setEmailDashboardEmails').value = data.emailDashboardEmails || "";
@@ -3486,7 +3475,6 @@ function getWeekendDaysFromUI() {
 async function saveSettings() {
     const workStartTime = document.getElementById('setWorkStartTime').value;
     const workEndTime = document.getElementById('setWorkEndTime').value;
-    const overtimeStartTime = document.getElementById('setOvertimeStartTime')?.value || "19:00";
     const emailDashboardEmails = document.getElementById('setEmailDashboardEmails').value;
     const emailDashboardTime = document.getElementById('setEmailDashboardTime').value;
     const emailDashboardEnabled = document.getElementById('setEmailDashboardEnabled').checked;
@@ -3501,7 +3489,6 @@ async function saveSettings() {
             settings: {
                 workStartTime: workStartTime,
                 workEndTime: workEndTime,
-                overtimeStartTime: overtimeStartTime,
                 emailDashboardEmails: emailDashboardEmails,
                 emailDashboardTime: emailDashboardTime,
                 emailDashboardEnabled: emailDashboardEnabled ? "true" : "false",
@@ -3521,7 +3508,6 @@ async function saveSettings() {
         if (result.success) {
             appSettings.workStartTime = workStartTime;
             appSettings.workEndTime = workEndTime;
-            appSettings.overtimeStartTime = overtimeStartTime;
             appSettings.weekendDays = weekendDays;
             alert("✅ تم حفظ الإعدادات بنجاح");
         } else {
