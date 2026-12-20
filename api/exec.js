@@ -2589,7 +2589,12 @@ export default async function handler(req, res) {
             // Sync to Google Sheets with actual server-generated data
             syncToGoogleSheet({ action: 'addAttendance', ...payload });
 
-            return res.status(200).json({ success: true, message: "تم تسجيل الحضور بنجاح" });
+            return res.status(200).json({
+                success: true,
+                message: "تم تسجيل الحضور بنجاح",
+                siteId: matchedSite.id,
+                siteName: matchedSite.name
+            });
         }
 
         // --- CHECK OUT ---
@@ -2659,6 +2664,64 @@ export default async function handler(req, res) {
                     .eq('id', existing[0].id);
 
                 throw new Error("لا يمكن تسجيل الانصراف في يوم مختلف عن يوم الحضور. تم تحديث السجل كـ 'لم يتم الانصراف'. يرجى تسجيل الحضور مرة أخرى لبدء يوم جديد.");
+            }
+
+            // Verify employee is checking out from the SAME site where they checked in
+            const checkoutLat = parseFloat(data.latitude);
+            const checkoutLng = parseFloat(data.longitude);
+            if (!Number.isFinite(checkoutLat) || !Number.isFinite(checkoutLng) || (checkoutLat === 0 && checkoutLng === 0)) {
+                throw new Error("⚠️ يجب تفعيل الـ GPS وتحديد موقعك لتسجيل الانصراف");
+            }
+
+            let targetSite = null;
+            if (existing[0].siteId) {
+                const { data: regularSite, error: siteLookupErr } = await supabase.from('sites')
+                    .select('id, name, latitude, longitude, radius')
+                    .eq('id', existing[0].siteId)
+                    .maybeSingle();
+
+                if (!siteLookupErr && regularSite) {
+                    targetSite = {
+                        name: regularSite.name,
+                        latitude: parseFloat(regularSite.latitude),
+                        longitude: parseFloat(regularSite.longitude),
+                        radius: parseFloat(regularSite.radius) || 100
+                    };
+                } else {
+                    const { data: reqSite, error: reqLookupErr } = await supabase.from('siteRequests')
+                        .select('id, suggestedName, latitude, longitude, tempRadius')
+                        .eq('id', existing[0].siteId)
+                        .maybeSingle();
+
+                    if (!reqLookupErr && reqSite) {
+                        targetSite = {
+                            name: reqSite.suggestedName || existing[0].siteName || 'موقع مؤقت',
+                            latitude: parseFloat(reqSite.latitude),
+                            longitude: parseFloat(reqSite.longitude),
+                            radius: parseFloat(reqSite.tempRadius) || 100
+                        };
+                    }
+                }
+            }
+
+            if (!targetSite) {
+                const checkInLat = parseFloat(existing[0].latitude);
+                const checkInLng = parseFloat(existing[0].longitude);
+                if (Number.isFinite(checkInLat) && Number.isFinite(checkInLng) && !(checkInLat === 0 && checkInLng === 0)) {
+                    targetSite = {
+                        name: existing[0].siteName || 'موقع تسجيل الحضور',
+                        latitude: checkInLat,
+                        longitude: checkInLng,
+                        radius: 100
+                    };
+                }
+            }
+
+            if (targetSite && Number.isFinite(targetSite.latitude) && Number.isFinite(targetSite.longitude)) {
+                const distanceToCheckInSite = getDistance(checkoutLat, checkoutLng, targetSite.latitude, targetSite.longitude);
+                if (distanceToCheckInSite > targetSite.radius) {
+                    throw new Error(`⚠️ لازم تسجل خروج من نفس الموقع اللي سجلت منه دخول: ${targetSite.name} (أنت تبعد ${Math.round(distanceToCheckInSite)} متر، والنطاق المسموح ${Math.round(targetSite.radius)} متر)`);
+                }
             }
 
             let totalHours = 0;

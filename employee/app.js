@@ -188,6 +188,8 @@ let timerInterval = null;
 let isFaceVerified = false; // DEPRECATED: use isBiometricVerified
 let isBiometricVerified = false; // Unified biometric verification status
 let lastDetectedSite = null;
+let activeCheckInSite = null; // { id, name, latitude, longitude } for current open session
+let isAtCheckInSite = false;
 let isDetecting = false;
 let isCheckInProgress = false; // Prevent duplicate check-in clicks
 let faceDetectionInterval = null;
@@ -761,7 +763,7 @@ function processAttendanceStatus(data) {
         const lastRecord = data[data.length - 1];
         const isCheckedIn = (lastRecord.checkIn && !lastRecord.checkOut);
         if (isCheckedIn) {
-            setAppState('in', lastRecord.checkIn);
+            setAppState('in', lastRecord.checkIn, lastRecord);
         } else {
             setAppState('out');
         }
@@ -975,7 +977,7 @@ async function checkCurrentStatus() {
             const isCheckedIn = (lastRecord.checkIn && !lastRecord.checkOut);
 
             if (isCheckedIn) {
-                setAppState('in', lastRecord.checkIn);
+                setAppState('in', lastRecord.checkIn, lastRecord);
             } else {
                 setAppState('out');
             }
@@ -988,23 +990,80 @@ async function checkCurrentStatus() {
     }
 }
 
-function setAppState(state, startTime) {
+function resolveCheckInSiteTarget(checkInInfo) {
+    if (!checkInInfo) return null;
+
+    if (checkInInfo.id !== undefined && checkInInfo.id !== null && checkInInfo.id !== '') {
+        const regularSite = sitesData.find(s => String(s.id) === String(checkInInfo.id));
+        if (regularSite) {
+            return {
+                ...regularSite,
+                name: regularSite.name || checkInInfo.name || 'موقع العمل',
+                latitude: parseFloat(regularSite.latitude),
+                longitude: parseFloat(regularSite.longitude),
+                radius: parseFloat(regularSite.radius) || 100
+            };
+        }
+
+        const reqSite = allSiteRequests.find(r => String(r.id) === String(checkInInfo.id));
+        if (reqSite) {
+            return {
+                id: reqSite.id,
+                name: reqSite.suggestedName || checkInInfo.name || 'موقع مؤقت',
+                latitude: parseFloat(reqSite.latitude),
+                longitude: parseFloat(reqSite.longitude),
+                radius: parseFloat(reqSite.tempRadius) || 100
+            };
+        }
+    }
+
+    const lat = parseFloat(checkInInfo.latitude);
+    const lng = parseFloat(checkInInfo.longitude);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)) {
+        return {
+            id: checkInInfo.id || null,
+            name: checkInInfo.name || 'موقع تسجيل الحضور',
+            latitude: lat,
+            longitude: lng,
+            radius: 100
+        };
+    }
+
+    return null;
+}
+
+function setAppState(state, startTime, attendanceRecord = null) {
     const btnIn = document.getElementById('btnCheckIn');
     const btnOut = document.getElementById('btnCheckOut');
     const timerContainer = document.getElementById('timerContainer');
 
     if (state === 'in') {
+        if (attendanceRecord) {
+            activeCheckInSite = {
+                id: attendanceRecord.siteId ?? null,
+                name: attendanceRecord.siteName ?? null,
+                latitude: attendanceRecord.latitude ?? null,
+                longitude: attendanceRecord.longitude ?? null
+            };
+        }
         btnIn.classList.add('hidden');
         btnOut.classList.remove('hidden');
         timerContainer.classList.remove('hidden');
         startWorkTimer(startTime);
     } else {
+        activeCheckInSite = null;
+        isAtCheckInSite = false;
         btnIn.classList.remove('hidden');
         btnOut.classList.add('hidden');
         timerContainer.classList.add('hidden');
         stopWorkTimer();
     }
-    updateActionButtonsState();
+
+    if (lastLocation) {
+        verifyLocation();
+    } else {
+        updateActionButtonsState();
+    }
 
     // Notify mobile app of state change for geofencing reminders
     try {
@@ -1022,20 +1081,22 @@ function updateActionButtonsState() {
 
     const userBioType = currentUser?.biometricType || (currentUser?.faceDescriptor ? 'face' : null);
 
-    let shouldBeEnabled;
+    let biometricReady = false;
     if (userBioType === 'fingerprint' || userBioType === 'face_hardware') {
-        // Hardware: enable if at valid site (verification happens on click)
-        shouldBeEnabled = !!lastDetectedSite;
+        // Hardware verification happens on click
+        biometricReady = true;
     } else if (userBioType === 'face') {
-        // Camera: need both face verified and valid site
-        shouldBeEnabled = (isBiometricVerified || isFaceVerified) && lastDetectedSite;
-    } else {
-        // No biometric registered - disable buttons
-        shouldBeEnabled = false;
+        biometricReady = !!(isBiometricVerified || isFaceVerified);
     }
 
-    if (btnIn) btnIn.disabled = !shouldBeEnabled;
-    if (btnOut) btnOut.disabled = !shouldBeEnabled;
+    const canCheckIn = biometricReady && !!lastDetectedSite;
+    const checkInTarget = activeCheckInSite ? resolveCheckInSiteTarget(activeCheckInSite) : null;
+    // Keep Check-Out clickable when away from the check-in site so clicking it shows a clear alert
+    const isAwayFromCheckInSite = !!(checkInTarget && !isAtCheckInSite && lastLocation);
+    const canCheckOut = isAwayFromCheckInSite || (biometricReady && (checkInTarget ? isAtCheckInSite : !!lastDetectedSite));
+
+    if (btnIn) btnIn.disabled = !canCheckIn;
+    if (btnOut) btnOut.disabled = !canCheckOut;
 }
 
 function startWorkTimer(startTime) {
@@ -1448,7 +1509,7 @@ function handleGeoError(error) {
 let userSelectedSiteId = null;
 
 function verifyLocation() {
-    if (!lastLocation || sitesData.length === 0) return;
+    if (!lastLocation || (sitesData.length === 0 && !activeCheckInSite)) return;
 
     const matchingSites = [];
     let minDistance = Infinity;
@@ -1475,6 +1536,46 @@ function verifyLocation() {
     const matchingSitesCountBadge = document.getElementById('matchingSitesCountBadge');
     const siteTextEl = document.getElementById('siteText');
     const btnRequestSite = document.getElementById('btnRequestSite');
+
+    // If employee is currently checked in, check-out MUST be from the same check-in site
+    if (activeCheckInSite) {
+        const checkInTarget = resolveCheckInSiteTarget(activeCheckInSite);
+        if (checkInTarget && Number.isFinite(checkInTarget.latitude) && Number.isFinite(checkInTarget.longitude)) {
+            if (siteSelectionContainer) siteSelectionContainer.classList.add('hidden');
+            if (btnRequestSite) btnRequestSite.classList.add('hidden');
+
+            const distToCheckInSite = getDistanceFromLatLonInM(
+                lastLocation.lat,
+                lastLocation.lng,
+                checkInTarget.latitude,
+                checkInTarget.longitude
+            );
+
+            if (distToCheckInSite <= checkInTarget.radius) {
+                isAtCheckInSite = true;
+                lastDetectedSite = checkInTarget;
+                if (siteTextEl) {
+                    siteTextEl.innerText = `✅ أنت في موقع تسجيل الحضور: ${checkInTarget.name}`;
+                }
+            } else {
+                isAtCheckInSite = false;
+                lastDetectedSite = null;
+                if (siteTextEl) {
+                    const currentOtherSite = matchingSites.length > 0 ? matchingSites[0].name : null;
+                    if (currentOtherSite) {
+                        siteTextEl.innerText = `⚠️ أنت في (${currentOtherSite}) — لازم تسجل خروج من نفس الموقع اللي سجلت منه دخول: ${checkInTarget.name} (يبعد ${Math.round(distToCheckInSite)} م، المسموح ${Math.round(checkInTarget.radius)} م)`;
+                    } else {
+                        siteTextEl.innerText = `⚠️ لازم تسجل خروج من نفس الموقع اللي سجلت منه دخول: ${checkInTarget.name} (تبعد ${Math.round(distToCheckInSite)} م، المسموح ${Math.round(checkInTarget.radius)} م)`;
+                    }
+                }
+            }
+
+            updateActionButtonsState();
+            return;
+        }
+    }
+
+    isAtCheckInSite = false;
 
     if (matchingSites.length === 0) {
         // Out of range
@@ -1656,7 +1757,12 @@ async function handleCheckIn() {
             alert(result.message);
             playSuccessSound(); // Play success sound
             vibrateSuccess(); // Vibrate for success
-            setAppState('in', payload.checkIn);
+            setAppState('in', payload.checkIn, {
+                siteId: result.siteId || payload.siteId,
+                siteName: result.siteName || payload.siteName,
+                latitude: payload.latitude,
+                longitude: payload.longitude
+            });
             initSystem();
         } else if (result.duplicateEntry) {
             // Duplicate entry detected (same timestamp) - show warning but no error sound needed
@@ -1743,7 +1849,12 @@ async function forceCloseAndRecheckIn(openSessionId, originalPayload) {
             AppCache.clearAll();
             alert('✅ تم إغلاق الجلسة القديمة وتسجيل الحضور بنجاح!');
             playSuccessSound(); // Play success sound
-            setAppState('in', originalPayload.checkIn);
+            setAppState('in', originalPayload.checkIn, {
+                siteId: retryResult.siteId || originalPayload.siteId,
+                siteName: retryResult.siteName || originalPayload.siteName,
+                latitude: originalPayload.latitude,
+                longitude: originalPayload.longitude
+            });
             initSystem();
         } else {
             alert('خطأ عند إعادة تسجيل الحضور: ' + retryResult.message);
@@ -1759,6 +1870,21 @@ async function forceCloseAndRecheckIn(openSessionId, originalPayload) {
 
 async function handleCheckOut() {
     if (!lastLocation) return alert('يجب تفعيل الـ GPS');
+
+    const checkInTarget = activeCheckInSite ? resolveCheckInSiteTarget(activeCheckInSite) : null;
+    if (checkInTarget && Number.isFinite(checkInTarget.latitude) && Number.isFinite(checkInTarget.longitude)) {
+        const distToCheckInSite = getDistanceFromLatLonInM(
+            lastLocation.lat,
+            lastLocation.lng,
+            checkInTarget.latitude,
+            checkInTarget.longitude
+        );
+        if (distToCheckInSite > checkInTarget.radius) {
+            playErrorSound();
+            vibrateError();
+            return alert(`⚠️ لازم تسجل خروج من نفس الموقع اللي سجلت منه دخول: ${checkInTarget.name}\nأنت تبعد ${Math.round(distToCheckInSite)} متر، والنطاق المسموح ${Math.round(checkInTarget.radius)} متر.`);
+        }
+    }
 
     // Check biometric verification based on user type
     const userBioType = currentUser.biometricType || (currentUser.faceDescriptor ? 'face' : null);
