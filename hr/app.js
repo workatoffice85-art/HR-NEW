@@ -2373,6 +2373,399 @@ function exportEmployeeDetailedToExcel() {
     XLSX.writeFile(wb, filename);
 }
 
+// Helper: Build a valid, unique Excel sheet name (max 31 chars, no forbidden characters)
+function buildUniqueExcelSheetName(rawName, usedNamesLower) {
+    const cleaned = String(rawName || 'موظف')
+        .replace(/[\\/*?:\[\]]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim() || 'موظف';
+
+    const maxLen = 31;
+    let candidate = cleaned.slice(0, maxLen).trim() || 'موظف';
+    let counter = 2;
+
+    while (usedNamesLower.has(candidate.toLowerCase())) {
+        const suffix = `_${counter}`;
+        candidate = `${cleaned.slice(0, maxLen - suffix.length).trim()}${suffix}`;
+        counter += 1;
+    }
+
+    usedNamesLower.add(candidate.toLowerCase());
+    return candidate;
+}
+
+// Helper: Apply consistent styling to an Excel worksheet
+function applyExcelSheetStyles(ws, lastColIndex, headerRowIndex, summaryRowIndices = []) {
+    const borderStyle = {
+        top: { style: "thin", color: { rgb: "B4B4B4" } },
+        bottom: { style: "thin", color: { rgb: "B4B4B4" } },
+        left: { style: "thin", color: { rgb: "B4B4B4" } },
+        right: { style: "thin", color: { rgb: "B4B4B4" } }
+    };
+    const headerStyle = {
+        font: { bold: true, color: { rgb: "FFFFFF" }, size: 11, name: "Arial" },
+        fill: { fgColor: { rgb: "1F4E79" }, patternType: "solid" },
+        alignment: { horizontal: "center", vertical: "center" },
+        border: borderStyle
+    };
+    const summaryStyle = {
+        font: { bold: true, size: 10, color: { rgb: "217346" }, name: "Arial" },
+        fill: { fgColor: { rgb: "E8F5E9" }, patternType: "solid" },
+        alignment: { horizontal: "center", vertical: "center" },
+        border: borderStyle
+    };
+    const cellStyle = {
+        alignment: { horizontal: "right", vertical: "center" },
+        border: borderStyle,
+        font: { name: "Arial", size: 10 }
+    };
+    const zebraStyle = { fill: { fgColor: { rgb: "F2F2F2" }, patternType: "solid" } };
+    const titleStyle = {
+        font: { bold: true, size: 16, color: { rgb: "1F4E79" }, name: "Arial" },
+        alignment: { horizontal: "center", vertical: "center" }
+    };
+    const subtitleStyle = {
+        font: { italic: true, size: 11, color: { rgb: "666666" }, name: "Arial" },
+        alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    const summarySet = new Set(summaryRowIndices);
+    const range = XLSX.utils.decode_range(ws['!ref']);
+
+    for (let R = range.s.r; R <= range.e.r; ++R) {
+        for (let C = range.s.c; C <= range.e.c; ++C) {
+            const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+            if (!ws[cellAddress]) continue;
+
+            if (R === 0) ws[cellAddress].s = titleStyle;
+            else if (R === 1) ws[cellAddress].s = subtitleStyle;
+            else if (summarySet.has(R)) ws[cellAddress].s = summaryStyle;
+            else if (R === headerRowIndex) ws[cellAddress].s = headerStyle;
+            else if (R > headerRowIndex) {
+                const isEven = (R - headerRowIndex - 1) % 2 === 0;
+                ws[cellAddress].s = isEven ? { ...cellStyle, ...zebraStyle } : cellStyle;
+            }
+        }
+    }
+
+    ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: lastColIndex } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: lastColIndex } },
+        ...summaryRowIndices.map(r => ({ s: { r, c: 0 }, e: { r, c: lastColIndex } }))
+    ];
+}
+
+// Helper: Compute detailed KPIs and day-by-day rows for one employee
+function computeEmployeeDetailedExportData(employee, recordsForEmp, leavesForEmp, startDate, endDate, startStr, endStr, weekendDays, holidayDatesSet, workingDaysCount) {
+    const sortedRecords = [...recordsForEmp].sort((a, b) => new Date(b.checkIn) - new Date(a.checkIn));
+    const presentDates = new Set();
+    const lateDates = new Set();
+    const overtimeDates = new Set();
+    const afterWorkOvertimeDates = new Set();
+    const noCheckoutDates = new Set();
+    const attendanceByDate = {};
+    const dailyPaidTransport = {};
+    const dailyTotalTransport = {};
+
+    sortedRecords.forEach(record => {
+        const dateKey = record.checkIn ? record.checkIn.slice(0, 10) : '';
+        if (!dateKey) return;
+
+        if (!attendanceByDate[dateKey]) attendanceByDate[dateKey] = [];
+        attendanceByDate[dateKey].push(record);
+
+        const isWeekend = weekendDays.includes(new Date(dateKey).getDay());
+        const isHoliday = holidayDatesSet.has(dateKey);
+        const isOvertimeDay = record.status === 'overtime' || ((isWeekend || isHoliday) && record.status !== 'late' && record.status !== 'present');
+
+        if (!isOvertimeDay) presentDates.add(dateKey);
+        if (record.status === 'late') lateDates.add(dateKey);
+        if (isOvertimeDay) overtimeDates.add(dateKey);
+        if (record.status === 'no_checkout') noCheckoutDates.add(dateKey);
+        if (record.status !== 'no_checkout' && calculateOvertimeHours(record.checkIn, record.checkOut) > 0) {
+            afterWorkOvertimeDates.add(dateKey);
+        }
+
+        const transportValue = getCurrentTransportPrice(record);
+        if (!(dateKey in dailyTotalTransport) || transportValue > dailyTotalTransport[dateKey]) {
+            dailyTotalTransport[dateKey] = transportValue;
+        }
+        if (record.isPaid) {
+            const paidValue = parseFloat(record.paidAmount || record.transportPrice || 0);
+            if (!(dateKey in dailyPaidTransport) || paidValue > dailyPaidTransport[dateKey]) {
+                dailyPaidTransport[dateKey] = paidValue;
+            }
+        }
+    });
+
+    const approvedLeavesByDate = {};
+    let approvedLeavesOnWorkingDaysCount = 0;
+    leavesForEmp.forEach(req => {
+        if (req.status === 'approved') {
+            approvedLeavesByDate[req.leaveDate] = req;
+            const isWorkingDay = !weekendDays.includes(new Date(req.leaveDate).getDay()) && !holidayDatesSet.has(req.leaveDate);
+            if (isWorkingDay && !presentDates.has(req.leaveDate)) {
+                approvedLeavesOnWorkingDaysCount += 1;
+            }
+        }
+    });
+
+    const daysPresent = presentDates.size;
+    const daysAbsent = Math.max(workingDaysCount - daysPresent - approvedLeavesOnWorkingDaysCount, 0);
+    const overtimeDays = overtimeDates.size;
+    const salary = parseFloat(employee.salary || 0);
+    const overtimePay = (salary / 30) * overtimeDays;
+    const totalTransport = Object.values(dailyTotalTransport).reduce((sum, val) => sum + val, 0);
+    const paidAllowances = Object.values(dailyPaidTransport).reduce((sum, val) => sum + val, 0);
+    const remainingAllowances = Math.max(totalTransport - paidAllowances, 0);
+
+    const rows = [];
+    if (sortedRecords.length === 0) {
+        rows.push(['لا توجد سجلات حضور خلال الفترة المحددة', '-', '-', '-', '-', '-', '-']);
+    } else {
+        const currentLoopDate = new Date(endDate);
+        currentLoopDate.setHours(0, 0, 0, 0);
+        const stopLoopDate = new Date(startDate);
+        stopLoopDate.setHours(0, 0, 0, 0);
+
+        while (currentLoopDate >= stopLoopDate) {
+            const dateKey = getLocalDateKey(currentLoopDate);
+            const displayDate = formatCairoDate(dateKey);
+
+            if (attendanceByDate[dateKey]) {
+                attendanceByDate[dateKey].forEach(record => {
+                    const checkInText = formatCairoTime(record.checkIn);
+                    let checkOutText = 'لم ينصرف بعد';
+                    if (record.status === 'no_checkout') checkOutText = 'لم يتم الانصراف';
+                    else if (record.checkOut) checkOutText = formatCairoTime(record.checkOut);
+
+                    const statusMeta = getStatusMeta(record.status, dateKey);
+                    const isAfterWork = record.status !== 'no_checkout' && calculateOvertimeHours(record.checkIn, record.checkOut) > 0;
+                    const currentTransport = getCurrentTransportPrice(record);
+
+                    rows.push([
+                        displayDate,
+                        record.siteName || '-',
+                        checkInText,
+                        checkOutText,
+                        statusMeta.text,
+                        isAfterWork ? 'نعم ✓' : '-',
+                        `${currentTransport.toFixed(2)} ج.م`
+                    ]);
+                });
+            } else {
+                const isWeekend = weekendDays.includes(currentLoopDate.getDay());
+                const isHoliday = holidayDatesSet.has(dateKey);
+                if (approvedLeavesByDate[dateKey]) {
+                    rows.push([displayDate, '-', '-', '-', 'إجازة معتمدة', '-', '0.00 ج.م']);
+                } else if (!isWeekend && !isHoliday) {
+                    rows.push([displayDate, '-', '-', '-', 'غائب', '-', '0.00 ج.م']);
+                }
+            }
+
+            currentLoopDate.setDate(currentLoopDate.getDate() - 1);
+        }
+    }
+
+    return {
+        daysPresent,
+        daysAbsent,
+        lateCount: lateDates.size,
+        overtimeDays,
+        afterWorkOvertimeDays: afterWorkOvertimeDates.size,
+        noCheckoutCount: noCheckoutDates.size,
+        leaveRequestsCount: leavesForEmp.length,
+        overtimePay,
+        totalTransport,
+        paidAllowances,
+        remainingAllowances,
+        rows
+    };
+}
+
+// Export ALL Employees Detailed Reports to a single Excel file with one sheet per employee
+async function exportAllEmployeesDetailedToExcel() {
+    if (typeof XLSX === 'undefined') {
+        alert('❌ مكتبة تصدير Excel غير محملة. يرجى تحديث الصفحة والمحاولة مرة أخرى.');
+        return;
+    }
+
+    const startStr = document.getElementById('employeeReportStartDate')?.value;
+    const endStr = document.getElementById('employeeReportEndDate')?.value;
+
+    if (!startStr || !endStr) {
+        alert('يرجى تحديد الفترة الزمنية (من - إلى) أولاً.');
+        return;
+    }
+
+    const startDate = new Date(startStr + 'T00:00:00');
+    const endDate = new Date(endStr + 'T00:00:00');
+    if (isNaN(startDate) || isNaN(endDate) || startDate > endDate) {
+        alert('الفترة الزمنية غير صحيحة.');
+        return;
+    }
+
+    if (!allEmployees || allEmployees.length === 0) {
+        alert('لا توجد بيانات موظفين للتصدير.');
+        return;
+    }
+
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.remove('hidden');
+
+    try {
+        // Fetch historical archive if start date is older than 365 days
+        const retentionCutoff = new Date();
+        retentionCutoff.setDate(retentionCutoff.getDate() - 365);
+        if (startDate < retentionCutoff) {
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'getAttendance',
+                    startDate: startStr,
+                    endDate: endStr,
+                    includeArchive: true
+                })
+            });
+            const result = await res.json();
+            if (result.success && Array.isArray(result.data)) {
+                const attMap = new Map();
+                allAttendanceData.forEach(r => attMap.set(r.id || `${r.employeeId}_${r.checkIn}`, r));
+                result.data.forEach(r => attMap.set(r.id || `${r.employeeId}_${r.checkIn}`, r));
+                allAttendanceData = Array.from(attMap.values());
+            }
+        }
+
+        const weekendDays = getWeekendDaysFromSettings();
+        const holidayDatesSet = new Set();
+        allOfficialHolidays.forEach(h => {
+            if (h.holidayDate) {
+                const d = new Date(h.holidayDate);
+                if (!isNaN(d)) holidayDatesSet.add(getLocalDateKey(d));
+            }
+        });
+        const workingDaysCount = getWorkingDaysCount(startDate, endDate);
+
+        // Pre-group attendance records and leave requests by employeeId for speed
+        const recordsByEmp = {};
+        allAttendanceData.forEach(record => {
+            const dateStr = record.checkIn ? record.checkIn.slice(0, 10) : '';
+            if (!dateStr || dateStr < startStr || dateStr > endStr) return;
+            const key = String(record.employeeId);
+            if (!recordsByEmp[key]) recordsByEmp[key] = [];
+            recordsByEmp[key].push(record);
+        });
+
+        const leavesByEmp = {};
+        allLeaveRequests.forEach(req => {
+            if (!req.leaveDate || req.leaveDate < startStr || req.leaveDate > endStr) return;
+            const key = String(req.employeeId);
+            if (!leavesByEmp[key]) leavesByEmp[key] = [];
+            leavesByEmp[key].push(req);
+        });
+
+        const sortedEmployees = [...allEmployees].sort((a, b) =>
+            String(a.name || '').localeCompare(String(b.name || ''), 'ar')
+        );
+
+        const wb = XLSX.utils.book_new();
+        const usedSheetNames = new Set();
+        const summaryHeaders = [
+            'ID الموظف', 'اسم الموظف', 'أيام الحضور', 'أيام الغياب', 'أيام التأخير',
+            'أيام العمل الإضافي', 'إضافي بعد ساعات العمل', 'لم يتم الانصراف',
+            'طلبات الإجازة', 'مبلغ العمل الإضافي', 'إجمالي البدلات', 'المسدد', 'المتبقي'
+        ];
+        const summaryRows = [];
+        const employeeSheets = [];
+
+        sortedEmployees.forEach(emp => {
+            const empId = String(emp.id);
+            const stats = computeEmployeeDetailedExportData(
+                emp,
+                recordsByEmp[empId] || [],
+                leavesByEmp[empId] || [],
+                startDate,
+                endDate,
+                startStr,
+                endStr,
+                weekendDays,
+                holidayDatesSet,
+                workingDaysCount
+            );
+
+            summaryRows.push([
+                emp.id,
+                emp.name || 'غير محدد',
+                stats.daysPresent,
+                stats.daysAbsent,
+                stats.lateCount,
+                stats.overtimeDays,
+                stats.afterWorkOvertimeDays,
+                stats.noCheckoutCount,
+                stats.leaveRequestsCount,
+                parseFloat(stats.overtimePay.toFixed(2)),
+                parseFloat(stats.totalTransport.toFixed(2)),
+                parseFloat(stats.paidAllowances.toFixed(2)),
+                parseFloat(stats.remainingAllowances.toFixed(2))
+            ]);
+
+            const empHeaders = ['التاريخ', 'الموقع', 'وقت الحضور', 'وقت الانصراف', 'الحالة', 'إضافي بعد ساعات العمل', 'البدل'];
+            const empSheetData = [
+                ['التقرير التفصيلي للموظف - نظام HR'],
+                [`الموظف: ${emp.name || 'غير محدد'} (${emp.id}) | الفترة: ${startStr} إلى ${endStr}`],
+                [`أيام الحضور: ${stats.daysPresent}  |  أيام الغياب: ${stats.daysAbsent}  |  أيام التأخير: ${stats.lateCount}  |  إضافي بعد ساعات العمل: ${stats.afterWorkOvertimeDays} أيام`],
+                [`أيام العمل الإضافي: ${stats.overtimeDays}  |  مبلغ الإضافي: ${stats.overtimePay.toFixed(2)} ج.م  |  إجمالي البدلات: ${stats.totalTransport.toFixed(2)} ج.م  |  المسدد: ${stats.paidAllowances.toFixed(2)} ج.م  |  المتبقي: ${stats.remainingAllowances.toFixed(2)} ج.م`],
+                [''],
+                empHeaders,
+                ...stats.rows
+            ];
+
+            const empWs = XLSX.utils.aoa_to_sheet(empSheetData);
+            empWs['!cols'] = [
+                { wch: 15 }, { wch: 22 }, { wch: 18 }, { wch: 18 },
+                { wch: 15 }, { wch: 22 }, { wch: 15 }
+            ];
+            empWs['!freeze'] = { xSplit: 0, ySplit: 6 };
+            applyExcelSheetStyles(empWs, empHeaders.length - 1, 5, [2, 3]);
+
+            const sheetName = buildUniqueExcelSheetName(emp.name || emp.id, usedSheetNames);
+            employeeSheets.push({ name: sheetName, ws: empWs });
+        });
+
+        // First sheet: Summary across all employees
+        const summarySheetName = buildUniqueExcelSheetName('ملخص جميع الموظفين', usedSheetNames);
+        const summarySheetData = [
+            ['ملخص تقارير جميع الموظفين - نظام HR'],
+            [`الفترة: ${startStr} إلى ${endStr} | عدد الموظفين: ${sortedEmployees.length}`],
+            [''],
+            summaryHeaders,
+            ...summaryRows
+        ];
+        const summaryWs = XLSX.utils.aoa_to_sheet(summarySheetData);
+        summaryWs['!cols'] = [
+            { wch: 12 }, { wch: 24 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
+            { wch: 16 }, { wch: 22 }, { wch: 14 }, { wch: 14 }, { wch: 16 },
+            { wch: 14 }, { wch: 14 }, { wch: 14 }
+        ];
+        summaryWs['!freeze'] = { xSplit: 0, ySplit: 4 };
+        applyExcelSheetStyles(summaryWs, summaryHeaders.length - 1, 3, []);
+
+        XLSX.utils.book_append_sheet(wb, summaryWs, summarySheetName);
+        employeeSheets.forEach(({ name, ws }) => {
+            XLSX.utils.book_append_sheet(wb, ws, name);
+        });
+
+        const filename = `All_Employees_Detailed_${startStr}_to_${endStr}.xlsx`;
+        XLSX.writeFile(wb, filename);
+    } catch (e) {
+        console.error('Export all employees Excel error:', e);
+        alert('❌ حدث خطأ أثناء تصدير ملف Excel: ' + (e.message || e));
+    } finally {
+        if (loader) loader.classList.add('hidden');
+    }
+}
+
 function updateCharts(labels, latesData) {
     const ctxLates = document.getElementById('latesChart').getContext('2d');
 
