@@ -175,7 +175,6 @@ let currentSite = null;
 let lastLocation = null;
 let lastDetection = null;
 let sitesData = [];
-let loginSiteId = null; // موقع تسجيل الدخول (site ID)
 let allAttendanceData = [];
 let allLeaveRequests = [];
 let allAllowanceRequests = [];
@@ -237,8 +236,8 @@ function formatCairoDate(isoString) {
     return `${day}/${parseInt(month, 10)}/${year}`;
 }
 
-// Helper: Calculate overtime hours after employee completes 8 hours of work
-function calculateOvertimeHours(checkIn, checkOut) {
+// Helper: Calculate overtime hours after overtimeStartTime (default: 19:00)
+function calculateOvertimeHours(checkIn, checkOut, overtimeStartTime = "19:00") {
     if (!checkIn || !checkOut) return 0;
     try {
         const outStr = String(checkOut);
@@ -247,19 +246,18 @@ function calculateOvertimeHours(checkIn, checkOut) {
         if (!outMatch) return 0;
         const checkoutTotalMins = parseInt(outMatch[1], 10) * 60 + parseInt(outMatch[2], 10);
 
-        // استخراج وقت الدخول وتحويله لدقائق
+        const [otH, otM] = (overtimeStartTime || "19:00").split(':').map(n => parseInt(n, 10) || 0);
+        const otStartTotalMins = otH * 60 + otM;
+
         let checkinTotalMins = 0;
         const inMatch = inStr.match(/(?:T|\b)(\d{2}):(\d{2})/);
         if (inMatch) {
             checkinTotalMins = parseInt(inMatch[1], 10) * 60 + parseInt(inMatch[2], 10);
         }
 
-        // حساب نهاية ساعات العمل العادية (8 ساعات من وقت الدخول)
-        const regularEndMins = checkinTotalMins + 8 * 60; // 8 ساعات = 480 دقيقة
-
-        if (checkoutTotalMins > regularEndMins) {
-            // ساعات الزيادة بعد إتمام 8 ساعات
-            return parseFloat(((checkoutTotalMins - regularEndMins) / 60).toFixed(2));
+        const effectiveStartMins = Math.max(otStartTotalMins, checkinTotalMins);
+        if (checkoutTotalMins > effectiveStartMins) {
+            return parseFloat(((checkoutTotalMins - effectiveStartMins) / 60).toFixed(2));
         }
     } catch (e) {
         console.error("calculateOvertimeHours error:", e);
@@ -626,29 +624,6 @@ function showError(elId, msg) {
 
 // -------- DASHBOARD SYSTEM --------------
 function logout() {
-    // التحقق من أن تسجيل الخروج من نفس موقع تسجيل الدخول
-    if (loginSiteId) {
-        // العثور على الموقع الحالي
-        const currentSite = lastDetectedSite ? lastDetectedSite : null;
-        if (currentSite && currentSite.id !== loginSiteId) {
-            // الموقع الحالي مختلف عن موقع تسجيل الدخول
-            const siteName = currentSite.name || 'موقع غير معروف';
-            const loginSiteName = loginSiteId ? (sitesData.find(s => s.id === loginSiteId)?.name || 'موقع غير معروف') : 'موقع غيرKnown';
-            
-            if (!confirm('⚠️ تنبيه هام:\n\n' +
-                         'أنت تحاول تسجيل الخروج من موقع: ' + siteName + '\n' +
-                         'لكنك سجلت الدخول من موقع: ' + loginSiteName + '\n\n' +
-                         'لضمان دقة نظام الحضور، يفضل تسجيل الخروج من نفس الموقع.\n' +
-                         'هل تريد المضي قدماً في تسجيل الخروج من هذا الموقع مختلف؟')) {
-                return; // إلغاء تسجيل الخروج
-            }
-        }
-    }
-    
-    // مسح موقع تسجيل الدخول
-    loginSiteId = null;
-    
-    // تنظيف الحالة وإعادة التحميل
     AppCache.clearAll();
     localStorage.removeItem('empSession');
     location.reload();
@@ -1689,8 +1664,6 @@ async function handleCheckIn() {
             playSuccessSound(); // Play success sound
             vibrateSuccess(); // Vibrate for success
             setAppState('in', payload.checkIn);
-            // تخزين موقع تسجيل الدخول للحفاظ على اتساق الموقع
-            loginSiteId = lastDetectedSite ? lastDetectedSite.id : null;
             initSystem();
         } else if (result.duplicateEntry) {
             // Duplicate entry detected (same timestamp) - show warning but no error sound needed
@@ -2624,17 +2597,14 @@ function renderMyReports(data, monthStr) {
     });
 
     let totalLates = lateDates.size; // Only count one late per unique date
-    // Count regular overtime days (from DB status='overtime')
     let totalOvertime = overtimeDates.size; // Only count one overtime per unique date
-    // Count days where employee worked beyond 8 hours (using new calculation)
-    let afterWorkOvertimeCount = afterWorkOvertimeDates.size; // Days with >8 hours work
     const afterWorkOvertimeDates = new Set();
     const fullReport = [];
 
     // Add Present Records
     presentRecords.forEach(record => {
         const dateKey = record.checkIn ? record.checkIn.slice(0, 10) : null;
-        const isAfterWork = calculateOvertimeHours(record.checkIn, record.checkOut) > 0;
+        const isAfterWork = calculateOvertimeHours(record.checkIn, record.checkOut, appSettings.overtimeStartTime || "19:00") > 0;
         if (dateKey && isAfterWork) {
             afterWorkOvertimeDates.add(dateKey);
         }

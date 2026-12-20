@@ -1,6 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
-import * as XLSX from 'xlsx';
 
 export const maxDuration = 60;
 
@@ -1136,8 +1135,8 @@ function getCairoDateString(date = new Date()) {
     return `${year}-${month}-${day}`;
 }
 
-// Helper: Calculate overtime hours after employee completes 8 hours of work
-function calculateOvertimeHours(checkIn, checkOut) {
+// Helper: Calculate overtime hours (after overtimeStartTime e.g. 19:00)
+function calculateOvertimeHours(checkIn, checkOut, overtimeStartTime = "19:00") {
     if (!checkIn || !checkOut) return 0;
     try {
         const outStr = String(checkOut);
@@ -1146,19 +1145,18 @@ function calculateOvertimeHours(checkIn, checkOut) {
         if (!outMatch) return 0;
         const checkoutTotalMins = parseInt(outMatch[1], 10) * 60 + parseInt(outMatch[2], 10);
 
-        // استخراج وقت الدخول وتحويله لدقائق
+        const [otH, otM] = (overtimeStartTime || "19:00").split(':').map(n => parseInt(n, 10) || 0);
+        const otStartTotalMins = otH * 60 + otM;
+
         let checkinTotalMins = 0;
         const inMatch = inStr.match(/(?:T|\b)(\d{2}):(\d{2})/);
         if (inMatch) {
             checkinTotalMins = parseInt(inMatch[1], 10) * 60 + parseInt(inMatch[2], 10);
         }
 
-        // حساب نهاية ساعات العمل العادية (8 ساعات من وقت الدخول)
-        const regularEndMins = checkinTotalMins + 8 * 60; // 8 ساعات = 480 دقيقة
-
-        if (checkoutTotalMins > regularEndMins) {
-            // ساعات الزيادة بعد إتمام 8 ساعات
-            return parseFloat(((checkoutTotalMins - regularEndMins) / 60).toFixed(2));
+        const effectiveStartMins = Math.max(otStartTotalMins, checkinTotalMins);
+        if (checkoutTotalMins > effectiveStartMins) {
+            return parseFloat(((checkoutTotalMins - effectiveStartMins) / 60).toFixed(2));
         }
     } catch (e) {
         console.error("calculateOvertimeHours error:", e);
@@ -2678,10 +2676,13 @@ export default async function handler(req, res) {
             // Fetch overtimeStartTime setting (default 19:00)
             let overtimeStartTime = "19:00";
             try {
-                // Note: Overtime now calculated based on 8 hours from check-in time
-            // (removed overtimeStartTime setting fetch for new calculation logic)
+                const { data: otSet } = await supabase.from('settings').select('value').eq('key', 'overtimeStartTime').maybeSingle();
+                if (otSet && otSet.value) overtimeStartTime = otSet.value;
+            } catch (e) {
+                console.error("Error fetching overtimeStartTime:", e);
+            }
 
-            const overtimeHours = calculateOvertimeHours(existing[0].checkIn, serverCheckoutTime);
+            const overtimeHours = calculateOvertimeHours(existing[0].checkIn, serverCheckoutTime, overtimeStartTime);
 
             const checkoutPayload = {
                 checkOut: serverCheckoutTime,
@@ -2773,10 +2774,12 @@ export default async function handler(req, res) {
             let overtimeStartTime = "19:00";
             try {
                 const { data: otSet } = await supabase.from('settings').select('value').eq('key', 'overtimeStartTime').maybeSingle();
-    // Note: Overtime now calculated based on 8 hours from check-in time
-            // (removed overtimeStartTime setting fetch for new calculation logic)
+                if (otSet && otSet.value) overtimeStartTime = otSet.value;
+            } catch (e) {
+                console.error("Error fetching overtimeStartTime:", e);
+            }
 
-            const overtimeHours = calculateOvertimeHours(existing.checkIn, finalCheckoutTime);
+            const overtimeHours = calculateOvertimeHours(existing.checkIn, finalCheckoutTime, overtimeStartTime);
 
             const checkoutPayload = {
                 checkOut: finalCheckoutTime,
@@ -2898,7 +2901,7 @@ export default async function handler(req, res) {
                 status = "late";
             }
 
-            const overtimeHours = checkOutISO ? calculateOvertimeHours(checkInISO, checkOutISO) : 0;
+            const overtimeHours = checkOutISO ? calculateOvertimeHours(checkInISO, checkOutISO, overtimeStartTime) : 0;
 
             const payload = {
                 employeeId: emp.id,
@@ -3017,7 +3020,7 @@ export default async function handler(req, res) {
                 status = "late";
             }
 
-            const overtimeHours = checkOutISO ? calculateOvertimeHours(checkInISO, checkOutISO) : 0;
+            const overtimeHours = checkOutISO ? calculateOvertimeHours(checkInISO, checkOutISO, overtimeStartTime) : 0;
 
             const updatePayload = {
                 employeeId: targetEmployeeId,
@@ -5009,134 +5012,6 @@ export default async function handler(req, res) {
             });
             const reportResult = await reportRes.json();
             return res.status(200).json(reportResult);
-        }
-
-        if (action === "exportAllEmployeesAttendance") {
-            // Export all employees attendance data to Excel with individual sheets per employee
-            try {
-                const { data: allEmployees, error: empError } = await supabase
-                    .from('employees')
-                    .select('id, name, email');
-
-                if (empError) throw empError;
-
-                // Fetch all attendance records for the date range (default: last 30 days)
-                const endDate = new Date();
-                const startDate = new Date();
-                startDate.setDate(startDate.getDate() - 30);
-
-                const { data: allAttendance, error: attError } = await supabase
-                    .from('attendance')
-                    .select('*')
-                    .gte('checkIn', startDate.toISOString())
-                    .lte('checkIn', endDate.toISOString());
-
-                if (attError) throw attError;
-
-                // Organize data by employee
-                const employeeDataMap = new Map();
-                allEmployees.forEach(emp => {
-                    employeeDataMap.set(emp.id, {
-                        id: emp.id,
-                        name: emp.name,
-                        records: []
-                    });
-                });
-
-                // Group attendance by employee
-                allAttendance.forEach(record => {
-                    const empId = record.employeeId;
-                    if (employeeDataMap.has(empId)) {
-                        employeeDataMap.get(empId).records.push(record);
-                    }
-                });
-
-                // Generate Excel file with individual sheets per employee
-                const workbook = XLSX.utils.book_new();
-
-                employeeDataMap.forEach((empData, empId) => {
-                    const empName = empData.name;
-                    const records = empData.records;
-
-                    // Prepare worksheet data
-                    const worksheetData = [['التاريخ', 'وقت الحضور', 'وقت الانصراف', 'الحالة', 'الموقع', 'ساعات زيادة بعد 8 ساعات']];
-
-                    records.forEach(record => {
-                        const checkInDate = record.checkIn ? record.checkIn.slice(0, 10) : '';
-                        const checkOut = record.checkOut ? record.checkOut : '';
-                        const checkOutTime = checkOut ? checkOut.slice(11, 19) : 'لم ينصرف';
-                        const status = record.status || 'حاضر';
-                        const siteName = record.siteName || '-';
-                        
-                        // Calculate overtime hours after 8 hours from check-in
-                        let overtimeAfter8 = 0;
-                        if (record.checkIn && record.checkOut) {
-                            const checkInMinutes = parseInt(record.checkIn.slice(11, 13)) * 60 + parseInt(record.checkIn.slice(14, 16));
-                            const checkOutMinutes = parseInt(record.checkOut.slice(11, 13)) * 60 + parseInt(record.checkOut.slice(14, 16));
-                            const totalMinutes = checkOutMinutes - checkInMinutes;
-                            const regularEndMinutes = checkInMinutes + 8 * 60; // 8 hours = 480 minutes
-                            if (totalMinutes > regularEndMinutes) {
-                                overtimeAfter8 = Math.round((totalMinutes - regularEndMinutes) / 60 * 100) / 100; // Round to 2 decimals
-                            }
-                        }
-
-                        const overtimeStr = overtimeAfter8 > 0 ? `${overtimeAfter8} ساعة` : '0 ساعة';
-
-                        worksheetData.push([
-                            checkInDate,
-                            checkInDate ? record.checkIn.slice(11, 19) : '—',
-                            checkOutTime,
-                            status,
-                            siteName,
-                            overtimeStr
-                        ]);
-                    });
-
-                    // Create worksheet
-                    const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
-
-                    // Set column widths
-                    worksheet['!cols'] = [
-                        { wch: 15 },   // التاريخ
-                        { wch: 15 },   // وقت الحضور
-                        { wch: 15 },   // وقت الانصراف
-                        { wch: 12 },   // الحالة
-                        { wch: 20 },   // الموقع
-                        { wch: 20 }    // ساعات زيادة بعد 8 ساعات
-                    ];
-
-                    // Add worksheet to workbook with employee name as sheet name (max 31 chars)
-                    const sheetName = empName.substring(0, 31);
-                    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
-                });
-
-                // Generate file and trigger download
-                const excelBlob = XLSX.write(workbook, { bookType: 'xlsx', type: 'blob' });
-                const url = URL.createObjectURL(excelBlob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `Attendance_Reports_${new Date().toISOString().slice(0,10)}.xlsx`;
-                document.body.appendChild(a);
-                a.click();
-                setTimeout(() => {
-                    document.body.removeChild(a);
-                    URL.revokeObjectURL(url);
-                }, 100);
-
-                return res.status(200).json({
-                    success: true,
-                    message: 'تم تصدير ملف Excel لجميع الموظفين بنجاح',
-                    recordCount: allAttendance ? allAttendance.length : 0,
-                    employeeCount: allEmployees ? allEmployees.length : 0
-                });
-
-            } catch (err) {
-                console.error("Export all employees attendance error:", err);
-                return res.status(500).json({
-                    success: false,
-                    message: 'حدث خطأ أثناء تصدير البيانات: ' + err.message
-                });
-            }
         }
 
         // --- FINAL FALLBACK ---
