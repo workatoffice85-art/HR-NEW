@@ -2232,6 +2232,43 @@ function exportAttendanceToExcel() {
 // Export Employee Detailed Report to Excel
 function exportEmployeeDetailedToExcel() {
     const employeeSelect = document.getElementById('employeeDetailEmployee');
+
+// Export All Employees to Excel with Individual Sheets per Employee
+async function exportAllEmployeesToExcel() {
+    // Show confirmation
+    if (!confirm('هل تريد تصدير بيانات الحضور لجميع الموظفين إلى ملف Excel؟\nسيتم إنشاؤه Sheet منفصل لكل موظف (قد يكون عدد كبير من الأوراق).')) {
+        return;
+    }
+
+    document.getElementById('loader').classList.remove('hidden');
+
+    try {
+        const res = await fetch(API_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'exportAllEmployeesAttendance' }),
+            headers: { 'Content-Type': 'text/plain' }
+        });
+        const result = await res.json();
+
+        if (result.success) {
+            alert('✅ تم تصدير ملف Excel لجميع الموظفين بنجاح!' +
+                  '\nعدد الموظفين: ' + result.employeeCount +
+                  '\nعدد السجلات: ' + result.recordCount);
+        } else {
+            alert('❌ ' + result.message);
+        }
+    } catch (e) {
+        console.error('Export all employees error:', e);
+        alert('❌ حدث خطأ أثناء التصدير: ' + e.message);
+    } finally {
+        document.getElementById('loader').classList.add('hidden');
+    }
+}
+
+}
+
+function exportEmployeeDetailedToExcel() {
+    const employeeSelect = document.getElementById('employeeDetailEmployee');
     const employeeName = employeeSelect.options[employeeSelect.selectedIndex]?.text || 'غير محدد';
     const startStr = document.getElementById('employeeReportStartDate').value;
     const endStr = document.getElementById('employeeReportEndDate').value;

@@ -2435,6 +2435,40 @@ async function fetchMyReports() {
     document.getElementById('loader').classList.add('hidden');
 }
 
+async function exportAllEmployeesExcel() {
+    // التحقق من حالة الموقع قبل التصدير
+    if (currentUser && currentUser.id) {
+        // إظهار تأكيد
+        if (!confirm('هل تريد تصدير بيانات الحضور لجميع الموظفين إلى ملف Excel؟\nسيتم إنشاؤه Sheet منفصل لكل موظف.')) {
+            return;
+        }
+    }
+    
+    document.getElementById('loader').classList.remove('hidden');
+    
+    try {
+        const res = await fetch(API_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'exportAllEmployeesAttendance' }),
+            headers: { 'Content-Type': 'text/plain' }
+        });
+        const result = await res.json();
+        
+        if (result.success) {
+            alert('✅ تم تصدير ملف Excel بنجاح!\n' +
+                  'عدد الموظفين: ' + result.employeeCount + '\n' +
+                  'عدد السجلات: ' + result.recordCount);
+        } else {
+            alert('❌ ' + result.message);
+        }
+    } catch (e) {
+        console.error('Export error:', e);
+        alert('❌ حدث خطأ أثناء التصدير: ' + e.message);
+    } finally {
+        document.getElementById('loader').classList.add('hidden');
+    }
+}
+
 function getWorkingDaysPassed(year, month) {
     let days = 0;
     const today = new Date();
@@ -2624,8 +2658,10 @@ function renderMyReports(data, monthStr) {
     });
 
     let totalLates = lateDates.size; // Only count one late per unique date
+    // Count regular overtime days (from DB status='overtime')
+    let totalOvertime = overtimeDates.size; // Only count one overtime per unique date
     // Count days where employee worked beyond 8 hours (using new calculation)
-    let totalOvertime = afterWorkOvertimeDates.size; // Days with >8 hours work
+    let afterWorkOvertimeCount = afterWorkOvertimeDates.size; // Days with >8 hours work
     const afterWorkOvertimeDates = new Set();
     const fullReport = [];
 
