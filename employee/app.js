@@ -1,5 +1,5 @@
 // Premium Custom Toast Notifications override for window.alert
-(function() {
+(function () {
     const style = document.createElement('style');
     style.innerHTML = `
         #custom-toast-container {
@@ -85,14 +85,14 @@
         document.body.appendChild(container);
     }
 
-    window.alert = function(message) {
+    window.alert = function (message) {
         if (!message) return;
         const msgStr = String(message).trim();
-        
+
         let type = 'info';
         let icon = 'ℹ️';
         let cleanMsg = msgStr;
-        
+
         if (msgStr.startsWith('✅') || msgStr.includes('نجاح') || msgStr.includes('تم ')) {
             type = 'success';
             icon = '✓';
@@ -105,16 +105,16 @@
 
         const toast = document.createElement('div');
         toast.className = `custom-toast ${type}`;
-        
+
         toast.innerHTML = `
             <span class="custom-toast-icon ${type}">${icon}</span>
             <span style="flex: 1; line-height: 1.4;">${cleanMsg}</span>
         `;
-        
+
         container.appendChild(toast);
-        
+
         setTimeout(() => toast.classList.add('show'), 10);
-        
+
         setTimeout(() => {
             toast.classList.remove('show');
             setTimeout(() => toast.remove(), 400);
@@ -159,10 +159,10 @@ const AppCache = {
         const keysToRemove = [];
         for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
-            if (k && (k.startsWith('portal_initial_data_') || 
-                      k === 'official_holidays' || 
-                      k === 'app_settings' || 
-                      k.startsWith('my_reports_'))) {
+            if (k && (k.startsWith('portal_initial_data_') ||
+                k === 'official_holidays' ||
+                k === 'app_settings' ||
+                k.startsWith('my_reports_'))) {
                 keysToRemove.push(k);
             }
         }
@@ -211,15 +211,15 @@ function formatCairoTime(isoString) {
     if (!isoString) return '-';
     const match = isoString.match(/T(\d{2}):(\d{2}):(\d{2})/);
     if (!match) return isoString;
-    
+
     let hours = parseInt(match[1], 10);
     const minutes = match[2];
     const seconds = match[3];
-    
+
     const period = hours >= 12 ? 'م' : 'ص';
     if (hours > 12) hours -= 12;
     if (hours === 0) hours = 12;
-    
+
     return `${hours}:${minutes}:${seconds} ${period}`;
 }
 
@@ -228,11 +228,11 @@ function formatCairoDate(isoString) {
     if (!isoString) return '-';
     const match = isoString.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (!match) return isoString;
-    
+
     const year = match[1];
     const month = match[2];
     const day = match[3];
-    
+
     return `${day}/${parseInt(month, 10)}/${year}`;
 }
 
@@ -265,18 +265,18 @@ function playSuccessSound() {
         if (!window.audioContext) {
             window.audioContext = new (window.AudioContext || window.webkitAudioContext)();
         }
-        
+
         // Create oscillator for success sound (pleasant chime)
         const oscillator = window.audioContext.createOscillator();
         const gainNode = window.audioContext.createGain();
-        
+
         oscillator.type = 'sine';
         oscillator.frequency.value = 800; // Hz
         gainNode.gain.value = 0.2; // Volume
-        
+
         oscillator.connect(gainNode);
         gainNode.connect(window.audioContext.destination);
-        
+
         oscillator.start();
         oscillator.stop(window.audioContext.currentTime + 0.2); // 200ms duration
     } catch (e) {
@@ -292,18 +292,18 @@ function playErrorSound() {
         if (!window.audioContext) {
             window.audioContext = new (window.AudioContext || window.webkitAudioContext)();
         }
-        
+
         // Create oscillator for error sound (low beep)
         const oscillator = window.audioContext.createOscillator();
         const gainNode = window.audioContext.createGain();
-        
+
         oscillator.type = 'sine';
         oscillator.frequency.value = 200; // Hz
         gainNode.gain.value = 0.3; // Volume
-        
+
         oscillator.connect(gainNode);
         gainNode.connect(window.audioContext.destination);
-        
+
         oscillator.start();
         oscillator.stop(window.audioContext.currentTime + 0.3); // 300ms duration
     } catch (e) {
@@ -363,7 +363,7 @@ async function login() {
             headers: { 'Content-Type': 'text/plain' }
         });
         const result = await response.json();
-        
+
         if (result.success) {
             localStorage.setItem('empSession', JSON.stringify(result.data));
             checkSession();
@@ -381,21 +381,21 @@ async function login() {
 async function requestOTP() {
     tempEmail = document.getElementById('regEmail').value.trim();
     tempPhone = document.getElementById('regPhone').value.trim();
-    if(!tempPhone) return alert("أدخل رقم الهاتف");
-    if(!tempEmail) return alert("أدخل الإيميل");
+    if (!tempPhone) return alert("أدخل رقم الهاتف");
+    if (!tempEmail) return alert("أدخل الإيميل");
 
     document.getElementById('btnRequestOTP').innerText = 'جاري الإرسال...';
     try {
-       const res = await fetch(API_URL, {
-            method:'POST', body: JSON.stringify({action:'sendOTP', email: tempEmail, phone: tempPhone}), headers:{'Content-Type':'text/plain'}
-       });
-       const result = await res.json();
-       if(result.success) {
-           showSection('verifyOTPSection');
-       } else {
-           showError('otpError', result.message);
-       }
-    } catch(e) {
+        const res = await fetch(API_URL, {
+            method: 'POST', body: JSON.stringify({ action: 'sendOTP', email: tempEmail, phone: tempPhone }), headers: { 'Content-Type': 'text/plain' }
+        });
+        const result = await res.json();
+        if (result.success) {
+            showSection('verifyOTPSection');
+        } else {
+            showError('otpError', result.message);
+        }
+    } catch (e) {
         showError('otpError', 'خطأ في الشبكة: ' + e.message);
         console.error(e);
     }
@@ -405,21 +405,21 @@ async function requestOTP() {
 // 3. Verify OTP
 async function verifyOTP() {
     const code = document.getElementById('otpCode').value.trim();
-    if(!code) return alert("أدخل الرمز");
-    
+    if (!code) return alert("أدخل الرمز");
+
     document.getElementById('btnVerifyOTP').innerText = 'جاري...';
     try {
-       const res = await fetch(API_URL, {
-            method:'POST', body: JSON.stringify({action:'verifyOTP', email: tempEmail, code: code}), headers:{'Content-Type':'text/plain'}
-       });
-       const result = await res.json();
-       if(result.success) {
-           showSection('registrationSection');
-           initBiometricRegistration(); // Initialize biometric selection and registration
-       } else {
-           showError('verifyError', result.message);
-       }
-    } catch(e) {
+        const res = await fetch(API_URL, {
+            method: 'POST', body: JSON.stringify({ action: 'verifyOTP', email: tempEmail, code: code }), headers: { 'Content-Type': 'text/plain' }
+        });
+        const result = await res.json();
+        if (result.success) {
+            showSection('registrationSection');
+            initBiometricRegistration(); // Initialize biometric selection and registration
+        } else {
+            showError('verifyError', result.message);
+        }
+    } catch (e) {
         showError('verifyError', 'خطأ في الشبكة: ' + e.message);
         console.error(e);
     }
@@ -431,7 +431,7 @@ async function startRegistrationVideo() {
     await faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL);
     await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
     await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
-    
+
     const video = document.getElementById('regVideo');
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
         .then(stream => { video.srcObject = stream; })
@@ -442,28 +442,28 @@ async function startRegistrationVideo() {
 async function initBiometricRegistration() {
     // ALWAYS use camera-based face recognition for registration
     // Skip hardware biometric detection entirely
-    
+
     // Check if camera is available
     const hasCamera = await checkCameraAvailability();
-    
+
     if (!hasCamera) {
         showError('regError', '⚠️ يجب السماح بالوصول للكاميرا لتسجيل بصمة الوجه');
         return;
     }
-    
+
     // Force face model (camera-based) registration
     userBiometricType = 'face';
-    
+
     // Hide selection and hardware sections
     document.getElementById('biometricSelection').classList.add('hidden');
     document.getElementById('fingerprintRegistrationSection').classList.add('hidden');
-    
+
     // Show face registration section only
     document.getElementById('faceRegistrationSection').classList.remove('hidden');
-    
+
     // Start the camera for face registration
     startRegistrationVideo();
-    
+
     console.log('Face model registration initialized');
 }
 
@@ -484,12 +484,12 @@ async function checkCameraAvailability() {
 
 function selectBiometricType(type) {
     userBiometricType = type;
-    
+
     // Hide selection and show appropriate section
     document.getElementById('biometricSelection').classList.add('hidden');
     document.getElementById('faceRegistrationSection').classList.add('hidden');
     document.getElementById('fingerprintRegistrationSection').classList.add('hidden');
-    
+
     if (type === 'face') {
         // Camera-based face recognition
         document.getElementById('faceRegistrationSection').classList.remove('hidden');
@@ -497,16 +497,16 @@ function selectBiometricType(type) {
     } else if (type === 'fingerprint' || type === 'face_hardware') {
         // Hardware biometric (fingerprint or Face ID) - both use same WebAuthn flow
         document.getElementById('fingerprintRegistrationSection').classList.remove('hidden');
-        
+
         // Update UI based on type
         const isFaceId = type === 'face_hardware';
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-        
+
         const label = isFaceId ? (isIOS ? 'Face ID' : 'Face Unlock') : 'بصمة الإصبع';
         const icon = isFaceId ? '📱' : '👆';
         const desc = isFaceId ? 'استخدم بصمة وجهك للتسجيل' : 'اضغط الزر أدناه لتسجيل بصمة إصبعك';
         const btnText = isFaceId ? 'تسجيل Face ID' : 'تسجيل بصمة الإصبع';
-        
+
         // Update all UI elements
         document.getElementById('hardwareBioLabel').innerHTML = `${label} <small>(هام جداً للحضور)</small>`;
         document.getElementById('hardwareBioIcon').innerText = icon;
@@ -519,12 +519,12 @@ async function captureFaceRegistration() {
     const video = document.getElementById('regVideo');
     document.getElementById('regStatusMessage').classList.remove('hidden');
     document.getElementById('regStatusMessage').innerText = 'جاري مسح الوجه...';
-    
+
     try {
         const result = await biometricManager.enroll('face', { videoElement: video, modelUrl: MODEL_URL });
         registeredBiometricData = result;
         registeredFaceDescriptor = result.data; // For backward compatibility
-        
+
         document.getElementById('regStatusMessage').innerText = 'تم التقاط بصمة الوجه بنجاح ✓';
         document.getElementById('regStatusMessage').className = 'success-text';
         playSuccessSound();
@@ -541,19 +541,19 @@ async function captureFingerprintRegistration() {
     const statusEl = document.getElementById('fingerprintRegStatusMessage');
     const bioType = userBiometricType || 'fingerprint'; // 'fingerprint' or 'face_hardware'
     const isFaceId = bioType === 'face_hardware';
-    
+
     statusEl.classList.remove('hidden');
     statusEl.innerText = isFaceId ? 'استخدم Face ID للتسجيل...' : 'ضع إصبعك على الماسح...';
     statusEl.className = '';
-    
+
     try {
         const name = document.getElementById('regName').value.trim() || 'User';
-        const result = await biometricManager.enroll(bioType, { 
-            userId: 'TEMP_' + Date.now(), 
-            userName: name 
+        const result = await biometricManager.enroll(bioType, {
+            userId: 'TEMP_' + Date.now(),
+            userName: name
         });
         registeredBiometricData = result;
-        
+
         const successMsg = isFaceId ? 'تم تسجيل Face ID بنجاح ✓' : 'تم تسجيل بصمة الإصبع بنجاح ✓';
         statusEl.innerText = successMsg;
         statusEl.className = 'success-text';
@@ -572,15 +572,15 @@ async function captureFingerprintRegistration() {
 async function completeRegistration() {
     const name = document.getElementById('regName').value.trim();
     const pass = document.getElementById('regPass').value.trim();
-    if(!name || !pass || !registeredBiometricData) {
+    if (!name || !pass || !registeredBiometricData) {
         return showError('regError', 'أكمل بياناتك وسجل بصمة واحدة (وجه أو إصبع)');
     }
 
     document.getElementById('btnCompleteReg').innerText = 'جاري الإنشاء...';
-    
+
     // Generate Random Employee ID internally
     const newId = 'EMP' + Math.floor(1000 + Math.random() * 9000);
-    
+
     const payload = {
         action: 'saveEmployee',
         id: newId, name: name, email: tempEmail, password: pass, phone: tempPhone, role: 'employee', assignedSites: '',
@@ -592,17 +592,17 @@ async function completeRegistration() {
 
     try {
         const res = await fetch(API_URL, {
-            method:'POST', body: JSON.stringify(payload), headers:{'Content-Type':'text/plain'}
+            method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain' }
         });
         const result = await res.json();
-        if(result.success) {
+        if (result.success) {
             alert('تم إنشاء الحساب بنجاح، سجل دخول الآن');
             location.reload();
         } else {
             showError('regError', result.message);
             document.getElementById('btnCompleteReg').innerText = 'إنشاء الحساب';
         }
-    } catch(e) {
+    } catch (e) {
         showError('regError', 'حدث خطأ: ' + e.message);
         console.error(e);
         document.getElementById('btnCompleteReg').innerText = 'إنشاء الحساب';
@@ -626,7 +626,7 @@ async function initSystem() {
     setStatus('🔄 جاري بدء النظام (النسخة المحدثة)...', 'text-muted');
 
     const userBioType = currentUser.biometricType || (currentUser.faceDescriptor ? 'face' : null);
-    
+
     // Step 0: Try loading from cache for instant rendering
     const cacheKeyData = `portal_initial_data_${currentUser.id}`;
     const cachedData = AppCache.get(cacheKeyData);
@@ -647,10 +647,10 @@ async function initSystem() {
         processAttendanceStatus(allAttendanceData);
         initNotifications();
         setStatus(`📡 تم تحميل ${sitesData.length} موقع. النظام جاهز...`, 'text-muted');
-        
+
         // Setup biometric system using cached data
         initBiometricSystem();
-        
+
         if (userBioType === 'face') {
             startVideo();
         } else {
@@ -659,7 +659,7 @@ async function initSystem() {
         }
         getLocation();
         hasCache = true;
-        
+
         // Sync geofences with mobile app if running in WebView
         syncGeofencesWithMobileApp();
     }
@@ -698,11 +698,11 @@ async function initSystem() {
                 allAllowanceRequests = dataResult.allowanceRequests || [];
                 allSiteRequests = dataResult.siteRequests || [];
                 allDeviceChangeRequests = dataResult.deviceChangeRequests || [];
-                
+
                 if (holidaysResult.success) {
                     allOfficialHolidays = holidaysResult.data || [];
                 }
-                
+
                 if (settingsResult.success) {
                     appSettings = settingsResult.data || {};
                 }
@@ -721,13 +721,13 @@ async function initSystem() {
 
                 // Silently re-process and update UI
                 processAttendanceStatus(allAttendanceData);
-                
+
                 if (!hasCache) {
                     initNotifications();
                     setStatus(`📡 تم تحميل ${sitesData.length} موقع. النظام جاهز...`, 'text-muted');
-                    
+
                     await initBiometricSystem();
-                    
+
                     if (userBioType === 'face') {
                         startVideo();
                     } else {
@@ -747,7 +747,7 @@ async function initSystem() {
                     setStatus('⚠️ فشل في تحميل البيانات من السيرفر', 'error-text');
                 }
             }
-        } catch(e) {
+        } catch (e) {
             console.error("Initial load error in background revalidation", e);
             if (!hasCache) {
                 setStatus('❌ خطأ في الاتصال بالخادم', 'error-text');
@@ -772,20 +772,20 @@ function processAttendanceStatus(data) {
 
 async function initBiometricSystem() {
     const userBioType = currentUser.biometricType || (currentUser.faceDescriptor ? 'face' : null);
-    
+
     if (!userBioType) {
         setStatus('⚠️ لم يتم تسجيل بصمة. يرجى التواصل مع HR', 'error-text');
         document.getElementById('bioTypeBadge').innerText = 'غير مسجل';
         return;
     }
-    
+
     const bioNames = {
         'face': '📷 كاميرا',
         'fingerprint': '👆 بصمة إصبع',
         'face_hardware': '📱 Face ID'
     };
     document.getElementById('bioTypeBadge').innerText = bioNames[userBioType] || '📷 كاميرا';
-    
+
     if (userBioType === 'face') {
         if (isFaceApiModelsLoaded) {
             await initFaceVerification();
@@ -831,7 +831,7 @@ async function initFaceVerification() {
 
         console.log('🔐 Face matcher initialized successfully');
         setStatus('✅ النظام جاهز. وجّه الكاميرا إليك...', 'success-text');
-    } catch(e) {
+    } catch (e) {
         console.error('🔐 Face verification init error:', e);
         setStatus('⚠️ خطأ في قراءة بصمة الوجه المسجلة', 'error-text');
     }
@@ -845,13 +845,13 @@ async function initHardwareBiometricVerification(bioType) {
             setStatus(`⚠️ لم يتم تسجيل ${typeName}`, 'error-text');
             return;
         }
-        
+
         // For hardware biometrics, we don't need to load face models
         // Just show ready status
         const typeName = bioType === 'face_hardware' ? 'Face ID' : 'بصمة إصبعك';
         const icon = bioType === 'face_hardware' ? '📱' : '👆';
         setStatus(`✅ النظام جاهز. اضغط زر الحضور للتحقق من ${icon} ${typeName}`, 'success-text');
-    } catch(e) {
+    } catch (e) {
         setStatus('⚠️ خطأ في تهيئة نظام البصمة', 'error-text');
     }
 }
@@ -859,11 +859,11 @@ async function initHardwareBiometricVerification(bioType) {
 // Unified biometric verification function
 async function verifyBiometric() {
     const userBioType = currentUser.biometricType || (currentUser.faceDescriptor ? 'face' : null);
-    
+
     if (!userBioType) {
         return { success: false, message: 'لم يتم تسجيل بصمة' };
     }
-    
+
     if (userBioType === 'face') {
         // Camera-based face verification is handled continuously by startVideo
         return { success: isBiometricVerified, message: isBiometricVerified ? 'تم التحقق' : 'الوجه غير متطابق' };
@@ -871,7 +871,7 @@ async function verifyBiometric() {
         // Hardware biometric needs explicit verification on button click
         return await verifyHardwareBiometric(userBioType);
     }
-    
+
     return { success: false, message: 'نوع بصمة غير معروف' };
 }
 
@@ -919,7 +919,7 @@ function getDeviceFingerprint() {
 async function submitDeviceChangeRequest(deviceId, deviceInfo) {
     try {
         document.getElementById('loader').classList.remove('hidden');
-        
+
         const res = await fetch(API_URL, {
             method: 'POST',
             body: JSON.stringify({
@@ -936,7 +936,7 @@ async function submitDeviceChangeRequest(deviceId, deviceInfo) {
             }),
             headers: { 'Content-Type': 'text/plain' }
         });
-        
+
         const result = await res.json();
         if (result.success) {
             alert('✅ تم إرسال طلب تغيير الجهاز بنجاح. سيتم مراجعة الطلب من قبل الإدارة.');
@@ -973,7 +973,7 @@ async function checkCurrentStatus() {
         if (result.success && result.data.length > 0) {
             const lastRecord = result.data[result.data.length - 1];
             const isCheckedIn = (lastRecord.checkIn && !lastRecord.checkOut);
-            
+
             if (isCheckedIn) {
                 setAppState('in', lastRecord.checkIn);
             } else {
@@ -982,9 +982,9 @@ async function checkCurrentStatus() {
         } else {
             setAppState('out');
         }
-    } catch(e) {
+    } catch (e) {
         console.error("Status check failed", e);
-        setAppState('out'); 
+        setAppState('out');
     }
 }
 
@@ -1019,9 +1019,9 @@ function setAppState(state, startTime) {
 function updateActionButtonsState() {
     const btnIn = document.getElementById('btnCheckIn');
     const btnOut = document.getElementById('btnCheckOut');
-    
+
     const userBioType = currentUser?.biometricType || (currentUser?.faceDescriptor ? 'face' : null);
-    
+
     let shouldBeEnabled;
     if (userBioType === 'fingerprint' || userBioType === 'face_hardware') {
         // Hardware: enable if at valid site (verification happens on click)
@@ -1033,7 +1033,7 @@ function updateActionButtonsState() {
         // No biometric registered - disable buttons
         shouldBeEnabled = false;
     }
-    
+
     if (btnIn) btnIn.disabled = !shouldBeEnabled;
     if (btnOut) btnOut.disabled = !shouldBeEnabled;
 }
@@ -1041,7 +1041,7 @@ function updateActionButtonsState() {
 function startWorkTimer(startTime) {
     if (timerInterval) clearInterval(timerInterval);
     const start = new Date(startTime).getTime();
-    
+
     function update() {
         const now = new Date().getTime();
         const diff = now - start;
@@ -1051,7 +1051,7 @@ function startWorkTimer(startTime) {
         const m = Math.floor((diff % 3600000) / 60000);
         const s = Math.floor((diff % 60000) / 1000);
 
-        document.getElementById('workTimer').innerText = 
+        document.getElementById('workTimer').innerText =
             `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
@@ -1073,7 +1073,7 @@ function stopWorkTimer() {
 
 function setStatus(msg, className) {
     const el = document.getElementById('statusMessage');
-    if(el) { el.innerText = msg; el.className = className; }
+    if (el) { el.innerText = msg; el.className = className; }
 }
 
 // Helper: Start video for one-time face verification (used when hardware biometric fails)
@@ -1094,7 +1094,7 @@ async function startVideoForVerification() {
         verificationVideoElement.style.borderRadius = '10px';
         verificationVideoElement.style.boxShadow = '0 4px 20px rgba(0,0,0,0.5)';
         document.body.appendChild(verificationVideoElement);
-        
+
         // Add overlay text
         const overlay = document.createElement('div');
         overlay.id = 'verificationOverlay';
@@ -1110,14 +1110,14 @@ async function startVideoForVerification() {
         overlay.innerText = '👤 يرجى النظر للكاميرا للتحقق من الوجه';
         document.body.appendChild(overlay);
     }
-    
+
     try {
-        verificationVideoStream = await navigator.mediaDevices.getUserMedia({ 
-            video: { facingMode: 'user' } 
+        verificationVideoStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user' }
         });
         verificationVideoElement.srcObject = verificationVideoStream;
         verificationVideoElement.play();
-        
+
         // Wait for video to be ready
         await new Promise((resolve) => {
             verificationVideoElement.onloadedmetadata = () => {
@@ -1134,59 +1134,59 @@ async function captureAndVerifyFace() {
     if (!verificationVideoElement || !verificationVideoStream) {
         return { success: false, message: 'الكاميرا غير جاهزة' };
     }
-    
+
     try {
         // Ensure face-api models are loaded
         await faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL);
         await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
         await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
-        
+
         // Create face matcher with registered face
-        const storedDescriptor = currentUser.faceDescriptor || 
+        const storedDescriptor = currentUser.faceDescriptor ||
             (currentUser.biometricData && currentUser.biometricType === 'face' ? currentUser.biometricData : null);
-        
+
         if (!storedDescriptor) {
             cleanupVerificationVideo();
             return { success: false, message: 'لا يوجد بصمة وجه مسجلة للموظف' };
         }
-        
-        const parsedDescriptor = typeof storedDescriptor === 'string' 
-            ? JSON.parse(storedDescriptor) 
+
+        const parsedDescriptor = typeof storedDescriptor === 'string'
+            ? JSON.parse(storedDescriptor)
             : storedDescriptor;
-        
+
         const labeledDescriptor = new faceapi.LabeledFaceDescriptors(
-            'employee', 
+            'employee',
             [new Float32Array(parsedDescriptor)]
         );
         const matcher = new faceapi.FaceMatcher(labeledDescriptor, 0.6);
-        
+
         // Detect face from video
         const detection = await faceapi.detectSingleFace(
-            verificationVideoElement, 
+            verificationVideoElement,
             new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })
         ).withFaceLandmarks().withFaceDescriptor();
-        
+
         if (!detection) {
             cleanupVerificationVideo();
             return { success: false, message: 'لم يتم التعرف على وجه - يرجى المحاولة مرة أخرى' };
         }
-        
+
         // Match against stored face
         const bestMatch = matcher.findBestMatch(detection.descriptor);
-        
+
         // Cleanup
         cleanupVerificationVideo();
-        
+
         if (bestMatch.label === 'unknown') {
             return { success: false, message: 'الوجه غير متطابق - ممنوع استخدام PIN/Password' };
         }
-        
-        return { 
-            success: true, 
+
+        return {
+            success: true,
             descriptor: Array.from(detection.descriptor),
             message: 'تم التحقق من الوجه بنجاح'
         };
-        
+
     } catch (e) {
         cleanupVerificationVideo();
         return { success: false, message: 'خطأ في التحقق: ' + e.message };
@@ -1210,10 +1210,10 @@ function cleanupVerificationVideo() {
 function updateFaceIDRing(state) {
     const ring = document.getElementById('faceIdRing');
     if (!ring) return;
-    
+
     // Remove all state classes
     ring.classList.remove('scanning', 'success', 'error');
-    
+
     // Add new state class
     if (state === 'scanning') {
         ring.classList.add('scanning');
@@ -1229,7 +1229,7 @@ function startVideo() {
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
         .then(stream => { video.srcObject = stream; })
         .catch(err => setStatus('لم نتمكن من الوصول للكاميرا', 'error-text'));
-    
+
     video.addEventListener('play', () => {
         const canvas = document.getElementById('overlay');
         const displaySize = { width: video.clientWidth, height: video.clientHeight };
@@ -1270,15 +1270,15 @@ function startVideo() {
                         isFaceVerified = true;
                         // Update unified biometric status
                         isBiometricVerified = true;
-                        currentBiometricVerification = { 
-                            type: 'face', 
-                            data: Array.from(detections.descriptor) 
+                        currentBiometricVerification = {
+                            type: 'face',
+                            data: Array.from(detections.descriptor)
                         };
                         consecutiveSuccessFrames++;
-                        
+
                         // Update Face ID ring to success (green)
                         updateFaceIDRing('success');
-                        
+
                         // Update status - check if location already detected
                         const currentStatus = document.getElementById('statusMessage')?.innerText || '';
                         if (currentStatus.includes('الموقع') || lastDetectedSite) {
@@ -1286,14 +1286,14 @@ function startVideo() {
                         } else {
                             setStatus('تم التحقق من الوجه بنجاح ✓', 'success-text');
                         }
-                        
+
                         // Ensure buttons are updated immediately
                         updateActionButtonsState();
 
                         // Reset counter after 5 seconds to resume checking
                         if (consecutiveSuccessFrames === 3) {
-                            setTimeout(() => { 
-                                consecutiveSuccessFrames = 0; 
+                            setTimeout(() => {
+                                consecutiveSuccessFrames = 0;
                                 updateFaceIDRing('scanning');
                             }, 5000);
                         }
@@ -1370,7 +1370,7 @@ async function getLocation() {
 
     // Try high-accuracy fresh position first (most accurate, fast fail in 3.5s)
     tryGetPosition(
-        { enableHighAccuracy: true, timeout: 3500, maximumAge: 0 }, 
+        { enableHighAccuracy: true, timeout: 3500, maximumAge: 0 },
         (position) => onPositionSuccess(position),
         (error) => {
             // Fallback 1: try low-accuracy fresh position (fast fail in 3s)
@@ -1431,7 +1431,7 @@ function startWatchingPosition() {
 function handleGeoError(error) {
     hideGpsLoader();
     let msg = 'خطأ في تحديد الموقع';
-    switch(error.code) {
+    switch (error.code) {
         case error.PERMISSION_DENIED:
             msg = 'تم رفض إذن الموقع - افتح إعدادات المتصفح واسمح بالموقع';
             break;
@@ -1449,7 +1449,7 @@ let userSelectedSiteId = null;
 
 function verifyLocation() {
     if (!lastLocation || sitesData.length === 0) return;
-    
+
     const matchingSites = [];
     let minDistance = Infinity;
     let closestSiteName = "";
@@ -1461,7 +1461,7 @@ function verifyLocation() {
             minDistance = dist;
             closestSiteName = site.name;
         }
-        
+
         if (dist <= site.radius) {
             matchingSites.push({ ...site, dist: dist });
         }
@@ -1479,7 +1479,7 @@ function verifyLocation() {
     if (matchingSites.length === 0) {
         // Out of range
         if (siteSelectionContainer) siteSelectionContainer.classList.add('hidden');
-        const distText = minDistance === Infinity ? "" : `(أقرب موقع لك هو ${closestSiteName} ويبعد ${(minDistance/1000).toFixed(2)} كم)`;
+        const distText = minDistance === Infinity ? "" : `(أقرب موقع لك هو ${closestSiteName} ويبعد ${(minDistance / 1000).toFixed(2)} كم)`;
         if (siteTextEl) siteTextEl.innerText = `❌ أنت خارج النطاق. ${distText}`;
         if (btnRequestSite) btnRequestSite.classList.remove('hidden');
         lastDetectedSite = null;
@@ -1554,12 +1554,12 @@ function onSiteSelectionChange(selectedId) {
 }
 
 function getDistanceFromLatLonInM(lat1, lon1, lat2, lon2) {
-    const R = 6371; const dLat = deg2rad(lat2-lat1);  const dLon = deg2rad(lon2-lon1); 
-    const a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(deg2rad(lat1))*Math.cos(deg2rad(lat2))*Math.sin(dLon/2)*Math.sin(dLon/2); 
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
+    const R = 6371; const dLat = deg2rad(lat2 - lat1); const dLon = deg2rad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c * 1000;
 }
-function deg2rad(deg) { return deg * (Math.PI/180) }
+function deg2rad(deg) { return deg * (Math.PI / 180) }
 
 // Vibration feedback functions
 function vibrateSuccess() {
@@ -1583,14 +1583,14 @@ function vibrateError() {
 }
 
 async function handleCheckIn() {
-    if(isCheckInProgress) return; // Prevent duplicate clicks
-    if(!lastLocation) return alert('يجب تفعيل الـ GPS');
-    
+    if (isCheckInProgress) return; // Prevent duplicate clicks
+    if (!lastLocation) return alert('يجب تفعيل الـ GPS');
+
     // Check biometric verification based on user type
     const userBioType = currentUser.biometricType || (currentUser.faceDescriptor ? 'face' : null);
     let finalBioType = userBioType;
     let finalBiometricData = null;
-    
+
     if (userBioType === 'fingerprint' || userBioType === 'face_hardware') {
         // For hardware biometrics, verify on button click
         const result = await verifyHardwareBiometric(userBioType);
@@ -1626,7 +1626,7 @@ async function handleCheckIn() {
 
     isCheckInProgress = true;
     document.getElementById('loader').classList.remove('hidden');
-    
+
     // Get device fingerprint and info
     const deviceId = getDeviceFingerprint();
     const deviceInfo = {
@@ -1651,7 +1651,7 @@ async function handleCheckIn() {
     try {
         const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain' } });
         const result = await res.json();
-        if(result.success) {
+        if (result.success) {
             AppCache.clearAll();
             alert(result.message);
             playSuccessSound(); // Play success sound
@@ -1690,11 +1690,11 @@ async function handleCheckIn() {
             playErrorSound(); // Play error sound
             vibrateError(); // Vibrate for error
         }
-    } catch(e) { 
-        console.error('Check-in Error:', e); 
-        alert('حدث خطأ في الاتصال: ' + (e.message || 'تفاصيل في الـ console')); 
-        playErrorSound(); 
-        vibrateError(); 
+    } catch (e) {
+        console.error('Check-in Error:', e);
+        alert('حدث خطأ في الاتصال: ' + (e.message || 'تفاصيل في الـ console'));
+        playErrorSound();
+        vibrateError();
     } finally {
         isCheckInProgress = false;
         document.getElementById('loader').classList.add('hidden');
@@ -1703,11 +1703,11 @@ async function handleCheckIn() {
 
 async function forceCloseAndRecheckIn(openSessionId, originalPayload) {
     document.getElementById('loader').classList.remove('hidden');
-    
+
     // Prepare biometric data
     const userBioType = currentUser.biometricType || (currentUser.faceDescriptor ? 'face' : null);
     const biometricData = currentBiometricVerification?.data || currentFaceDescriptor;
-    
+
     try {
         // Step 1: Close the old session
         const closeRes = await fetch(API_URL, {
@@ -1731,7 +1731,7 @@ async function forceCloseAndRecheckIn(openSessionId, originalPayload) {
             playErrorSound(); // Play error sound
             return;
         }
-        
+
         // Step 2: Re-attempt check-in
         const retryRes = await fetch(API_URL, {
             method: 'POST',
@@ -1749,7 +1749,7 @@ async function forceCloseAndRecheckIn(openSessionId, originalPayload) {
             alert('خطأ عند إعادة تسجيل الحضور: ' + retryResult.message);
             playErrorSound(); // Play error sound
         }
-    } catch(e) {
+    } catch (e) {
         console.error(e);
         alert('حدث خطأ في الاتصال');
         playErrorSound(); // Play error sound
@@ -1758,13 +1758,13 @@ async function forceCloseAndRecheckIn(openSessionId, originalPayload) {
 }
 
 async function handleCheckOut() {
-    if(!lastLocation) return alert('يجب تفعيل الـ GPS');
-    
+    if (!lastLocation) return alert('يجب تفعيل الـ GPS');
+
     // Check biometric verification based on user type
     const userBioType = currentUser.biometricType || (currentUser.faceDescriptor ? 'face' : null);
     let finalBioType = userBioType;
     let finalBiometricData = null;
-    
+
     if (userBioType === 'fingerprint' || userBioType === 'face_hardware') {
         // For hardware biometrics, verify on button click
         const result = await verifyHardwareBiometric(userBioType);
@@ -1799,10 +1799,10 @@ async function handleCheckOut() {
     }
 
     document.getElementById('loader').classList.remove('hidden');
-    
+
     // Prepare biometric data for payload
-    const payload = { 
-        action: 'checkoutAttendance', employeeId: currentUser.id, 
+    const payload = {
+        action: 'checkoutAttendance', employeeId: currentUser.id,
         checkOut: new Date().toISOString(), latitude: lastLocation.lat, longitude: lastLocation.lng,
         biometricType: finalBioType,
         biometricData: finalBiometricData ? JSON.stringify(finalBiometricData) : null,
@@ -1811,7 +1811,7 @@ async function handleCheckOut() {
     try {
         const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload), headers: { 'Content-Type': 'text/plain' } });
         const result = await res.json();
-        if(result.success) {
+        if (result.success) {
             AppCache.clearAll();
             alert(result.message);
             playSuccessSound(); // Play success sound
@@ -1822,7 +1822,7 @@ async function handleCheckOut() {
             alert('خطأ: ' + result.message);
             playErrorSound(); // Play error sound
         }
-    } catch(e) { console.error(e); alert('حدث خطأ في الشبكة: ' + e.message); playErrorSound(); }
+    } catch (e) { console.error(e); alert('حدث خطأ في الشبكة: ' + e.message); playErrorSound(); }
     document.getElementById('loader').classList.add('hidden');
 }
 
@@ -1853,7 +1853,7 @@ function closeRequestModal() {
 function showStatusDialog(title, message, isSuccess) {
     const existing = document.getElementById('statusDialogOverlay');
     if (existing) existing.remove();
-    
+
     if (!document.getElementById('statusDialogStyles')) {
         const style = document.createElement('style');
         style.id = 'statusDialogStyles';
@@ -1873,7 +1873,7 @@ function showStatusDialog(title, message, isSuccess) {
         `;
         document.head.appendChild(style);
     }
-    
+
     const overlay = document.createElement('div');
     overlay.id = 'statusDialogOverlay';
     overlay.style.cssText = `
@@ -1893,7 +1893,7 @@ function showStatusDialog(title, message, isSuccess) {
         transition: opacity 0.3s ease;
         direction: rtl;
     `;
-    
+
     const card = document.createElement('div');
     card.style.cssText = `
         background: rgba(22, 28, 45, 0.85);
@@ -1906,12 +1906,12 @@ function showStatusDialog(title, message, isSuccess) {
         text-align: center;
         animation: statusPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     `;
-    
+
     const iconContainer = document.createElement('div');
     const glowAnim = isSuccess ? 'statusPulseGlow 2s infinite alternate ease-in-out' : 'statusErrorPulse 2s infinite alternate ease-in-out';
     const glowColor = isSuccess ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)';
     const borderColor = isSuccess ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)';
-    
+
     iconContainer.style.cssText = `
         width: 80px;
         height: 80px;
@@ -1927,7 +1927,7 @@ function showStatusDialog(title, message, isSuccess) {
     `;
     iconContainer.innerText = isSuccess ? '✓' : '✗';
     iconContainer.style.color = isSuccess ? 'var(--secondary)' : 'var(--danger)';
-    
+
     const titleEl = document.createElement('h3');
     titleEl.innerText = title;
     titleEl.style.cssText = `
@@ -1936,7 +1936,7 @@ function showStatusDialog(title, message, isSuccess) {
         font-weight: 800;
         color: #fff;
     `;
-    
+
     const msgEl = document.createElement('p');
     msgEl.innerText = message;
     msgEl.style.cssText = `
@@ -1945,7 +1945,7 @@ function showStatusDialog(title, message, isSuccess) {
         color: var(--text-muted);
         line-height: 1.5;
     `;
-    
+
     const btn = document.createElement('button');
     btn.className = 'btn-primary';
     btn.innerText = 'موافق';
@@ -1957,21 +1957,21 @@ function showStatusDialog(title, message, isSuccess) {
         background: ${isSuccess ? 'linear-gradient(135deg, var(--secondary), var(--secondary-hover)) !important' : 'linear-gradient(135deg, var(--danger), var(--danger-hover)) !important'};
         box-shadow: ${isSuccess ? '0 4px 15px var(--secondary-glow) !important' : '0 4px 15px var(--danger-glow) !important'};
     `;
-    
+
     btn.onclick = () => {
         overlay.style.opacity = '0';
         setTimeout(() => {
             overlay.remove();
         }, 300);
     };
-    
+
     card.appendChild(iconContainer);
     card.appendChild(titleEl);
     card.appendChild(msgEl);
     card.appendChild(btn);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
-    
+
     setTimeout(() => {
         overlay.style.opacity = '1';
     }, 50);
@@ -1991,19 +1991,19 @@ async function submitSiteRequest() {
         originalHtml = btnSubmit.innerHTML;
         btnSubmit.innerHTML = '🔄 جاري إرسال الطلب...';
     }
-    
+
     // Auto-generate map link from GPS coordinates if empty/hidden
     const isAutoGenerated = !link;
     if (isAutoGenerated) {
         link = `https://www.google.com/maps?q=${lastLocation.lat},${lastLocation.lng}`;
     }
-    
+
     // Validate that the link matches the current location (within 700m)
     // Only run this validation if the link was manually provided (not auto-generated)
     if (link && !isAutoGenerated) {
         try {
             const res = await fetch(API_URL, {
-                method: 'POST', body: JSON.stringify({ action: 'resolveMapLink', link: link }), headers:{'Content-Type':'text/plain'}
+                method: 'POST', body: JSON.stringify({ action: 'resolveMapLink', link: link }), headers: { 'Content-Type': 'text/plain' }
             });
             const result = await res.json();
             if (result.success && result.lat && result.lng) {
@@ -2013,10 +2013,10 @@ async function submitSiteRequest() {
                         btnSubmit.disabled = false;
                         btnSubmit.innerHTML = originalHtml;
                     }
-                    return showStatusDialog("خطأ المسافة", `الرابط يشير لمكان يبعد عنك ${(dist/1000).toFixed(2)} كم. يجب أن يكون الرابط لمكانك الحالي (بحد أقصى 700 متر).`, false);
+                    return showStatusDialog("خطأ المسافة", `الرابط يشير لمكان يبعد عنك ${(dist / 1000).toFixed(2)} كم. يجب أن يكون الرابط لمكانك الحالي (بحد أقصى 700 متر).`, false);
                 }
             }
-        } catch(e) { console.warn("Failed to validate link distance", e); }
+        } catch (e) { console.warn("Failed to validate link distance", e); }
     }
 
     const payload = {
@@ -2065,7 +2065,7 @@ function openAllowanceModal() {
         if (dateInput) {
             dateInput.value = new Date().toISOString().split('T')[0];
         }
-        fetchEligibleSites(); 
+        fetchEligibleSites();
     } catch (e) {
         console.error("Error opening allowance modal", e);
         alert("حدث خطأ أثناء فتح النافذة");
@@ -2084,13 +2084,13 @@ async function fetchEligibleSites() {
     const date = document.getElementById('allowanceDate').value;
     const select = document.getElementById('allowanceSiteSelect');
     const container = document.getElementById('eligibleSitesContainer');
-    
+
     if (!date) return;
 
     try {
         const res = await fetch(`${API_URL}?action=getEligibleAttendance&employeeId=${currentUser.id}&date=${date}`);
         const result = await res.json();
-        
+
         select.innerHTML = '';
         if (result.success && result.data.length > 0) {
             result.data.forEach(att => {
@@ -2125,7 +2125,7 @@ async function submitAllowanceRequest() {
     if (!amount || parseFloat(amount) <= 0) return showStatusDialog("خطأ التحقق", "يرجى إدخال مبلغ صحيح", false);
 
     const selectedOption = document.getElementById('allowanceSiteSelect').selectedOptions[0];
-    
+
     const payload = {
         action: 'addAllowanceRequest',
         employeeId: currentUser.id,
@@ -2270,7 +2270,7 @@ function renderAddedPeriods() {
 
 async function submitLeaveRequest() {
     let periods = [...addedPeriods];
-    
+
     // Fallback: If no periods added to the list, use the currently selected range
     if (periods.length === 0) {
         const startDate = document.getElementById('leaveStartDate').value;
@@ -2336,11 +2336,11 @@ function showMyReports() {
 
 async function fetchMyReports() {
     const monthVal = document.getElementById('empReportMonth').value;
-    if(!monthVal) return;
+    if (!monthVal) return;
 
     const cacheKeyReports = `my_reports_${currentUser.id}_${monthVal}`;
     const cachedReports = AppCache.get(cacheKeyReports);
-    
+
     let hasCache = false;
     if (cachedReports) {
         allLeaveRequests = cachedReports.leaveRequests || [];
@@ -2370,16 +2370,16 @@ async function fetchMyReports() {
         const leaveResult = await leaveRes.json();
         const allowResult = await allowRes.json();
 
-        if(attResult.success) {
+        if (attResult.success) {
             allLeaveRequests = leaveResult.success ? (leaveResult.data || []) : [];
             allAllowanceRequests = allowResult && allowResult.success ? (allowResult.data || []) : [];
             approvedAllowanceExtraMap = null;
             // Update currentUser with fresh data including salary and siteAllowances
-            if(empResult.success && empResult.data) {
+            if (empResult.success && empResult.data) {
                 const empData = empResult.data.find(e => String(e.id) === String(currentUser.id));
-                if(empData) {
-                    currentUser = { 
-                        ...currentUser, 
+                if (empData) {
+                    currentUser = {
+                        ...currentUser,
                         salary: empData.salary,
                         siteAllowances: empData.siteAllowances || []
                     };
@@ -2397,7 +2397,7 @@ async function fetchMyReports() {
 
             renderMyReports(attResult.data, monthVal);
         }
-    } catch(e) { console.error('خطأ في جلب التقارير', e); }
+    } catch (e) { console.error('خطأ في جلب التقارير', e); }
     document.getElementById('loader').classList.add('hidden');
 }
 
@@ -2464,11 +2464,11 @@ function getApprovedAllowanceExtra(employeeId, siteId, dateKey) {
 }
 
 function getCurrentTransportPrice(record) {
-    const allowance = currentUser && currentUser.siteAllowances ? 
+    const allowance = currentUser && currentUser.siteAllowances ?
         currentUser.siteAllowances.find(a => String(a.siteId) === String(record.siteId)) : null;
-    
+
     const recordPrice = toTransportNumber(record.transportPrice);
-    
+
     // No site override -> use stored value (already includes any approved increases).
     if (!allowance) return recordPrice;
 
@@ -2502,8 +2502,8 @@ function renderMyReports(data, monthStr) {
     // 2. Identify working days that passed (exclude configured weekend days)
     const workingDaysPassed = [];
     const endDay = (targetYear === now.getFullYear() && targetMonth === now.getMonth())
-                   ? now.getDate()
-                   : new Date(targetYear, targetMonth + 1, 0).getDate();
+        ? now.getDate()
+        : new Date(targetYear, targetMonth + 1, 0).getDate();
 
     // Build a Set of official holiday dates for quick lookup
     const holidayDates = new Set();
@@ -2548,7 +2548,7 @@ function renderMyReports(data, monthStr) {
 
     let totalTransport = 0;
     const dailyTransport = {};
-    
+
     const tbody = document.getElementById('myReportsTableBody');
     tbody.innerHTML = '';
 
@@ -2667,7 +2667,7 @@ function renderMyReports(data, monthStr) {
         if (item.type === 'entry') {
             let statusText = 'حاضر';
             let statusColor = 'var(--secondary)';
-            
+
             if (item.status === 'late') {
                 statusText = 'متأخر';
                 statusColor = 'var(--danger)';
@@ -2779,7 +2779,7 @@ let bioUpdateVideoStream = null;
 function openBiometricUpdateModal() {
     const modal = document.getElementById('biometricUpdateModal');
     const currentType = currentUser.biometricType || (currentUser.faceDescriptor ? 'face' : 'none');
-    
+
     // Show current biometric type
     const typeNames = {
         'face': '📷 بصمة الوجه (بالكاميرا)',
@@ -2787,20 +2787,20 @@ function openBiometricUpdateModal() {
         'face_hardware': '📱 Face ID',
         'none': '❌ لا يوجد'
     };
-    
+
     document.getElementById('currentBioType').innerText = typeNames[currentType] || currentType;
     document.getElementById('currentBioDisplay').innerText = typeNames[currentType] || currentType;
-    
+
     // Load available options
     loadBiometricUpdateOptions();
-    
+
     // Hide sections
     document.getElementById('bioUpdateFaceSection').classList.add('hidden');
     document.getElementById('bioUpdateHardwareSection').classList.add('hidden');
-    
+
     bioUpdateType = null;
     bioUpdateData = null;
-    
+
     if (modal) {
         modal.classList.remove('hidden');
         modal.style.display = 'flex';
@@ -2813,7 +2813,7 @@ function closeBiometricUpdateModal() {
         modal.classList.add('hidden');
         modal.style.display = 'none';
     }
-    
+
     // Stop any active video stream
     if (bioUpdateVideoStream) {
         bioUpdateVideoStream.getTracks().forEach(track => track.stop());
@@ -2824,18 +2824,18 @@ function closeBiometricUpdateModal() {
 async function loadBiometricUpdateOptions() {
     const optionsDiv = document.getElementById('bioUpdateOptions');
     const available = await biometricManager.checkAvailableBiometrics();
-    
+
     const currentType = currentUser.biometricType || (currentUser.faceDescriptor ? 'face' : 'none');
-    
+
     let html = '<label style="display:block; margin-bottom:10px;">اختر البصمة الجديدة:</label>';
     html += '<div style="display:flex; flex-direction:column; gap:10px;">';
-    
+
     available.forEach(bio => {
         const isCurrent = bio.type === currentType;
         const badge = isCurrent ? '<span style="background:var(--primary); padding:2px 8px; border-radius:4px; font-size:0.7rem; margin-right:5px;">الحالية</span>' : '';
         const speedBadge = bio.isHardware ? '<span style="background:var(--secondary); padding:2px 8px; border-radius:4px; font-size:0.7rem; margin-right:5px;">⚡ سريع</span>' : '';
         const recommended = bio.priority === 1 ? '<span style="background:#f59e0b; padding:2px 8px; border-radius:4px; font-size:0.7rem; margin-right:5px;">موصى به</span>' : '';
-        
+
         html += `
             <button class="btn-primary" style="text-align:right; ${isCurrent ? 'opacity:0.6;' : ''} ${bio.priority === 1 ? 'background:var(--secondary);' : ''}"
                 onclick="selectBioUpdateType('${bio.type}')" ${isCurrent ? 'disabled' : ''}>
@@ -2844,7 +2844,7 @@ async function loadBiometricUpdateOptions() {
             </button>
         `;
     });
-    
+
     html += '</div>';
     optionsDiv.innerHTML = html;
 }
@@ -2852,15 +2852,15 @@ async function loadBiometricUpdateOptions() {
 async function selectBioUpdateType(type) {
     bioUpdateType = type;
     bioUpdateData = null;
-    
+
     // Hide all sections first
     document.getElementById('bioUpdateFaceSection').classList.add('hidden');
     document.getElementById('bioUpdateHardwareSection').classList.add('hidden');
-    
+
     if (type === 'face') {
         // Camera-based face
         document.getElementById('bioUpdateFaceSection').classList.remove('hidden');
-        
+
         // Start video
         const video = document.getElementById('bioUpdateVideo');
         try {
@@ -2872,15 +2872,15 @@ async function selectBioUpdateType(type) {
     } else if (type === 'fingerprint' || type === 'face_hardware') {
         // Hardware biometric
         document.getElementById('bioUpdateHardwareSection').classList.remove('hidden');
-        
+
         const isFaceId = type === 'face_hardware';
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-        
+
         const label = isFaceId ? (isIOS ? 'Face ID' : 'Face Unlock') : 'بصمة الإصبع';
         const icon = isFaceId ? '📱' : '👆';
         const desc = isFaceId ? 'استخدم بصمة وجهك للتسجيل' : 'اضغط الزر أدناه لتسجيل بصمة إصبعك';
         const btnText = isFaceId ? 'تسجيل Face ID' : 'تسجيل بصمة الإصبع';
-        
+
         document.getElementById('bioUpdateHardwareIcon').innerText = icon;
         document.getElementById('bioUpdateHardwareDesc').innerText = desc;
         document.getElementById('bioUpdateHardwareBtn').innerText = btnText;
@@ -2890,15 +2890,15 @@ async function selectBioUpdateType(type) {
 async function captureBioUpdateFace() {
     const video = document.getElementById('bioUpdateVideo');
     const statusEl = document.getElementById('bioUpdateFaceStatus');
-    
+
     statusEl.classList.remove('hidden');
     statusEl.innerText = 'جاري مسح الوجه...';
     statusEl.className = '';
-    
+
     try {
         const result = await biometricManager.enroll('face', { videoElement: video, modelUrl: MODEL_URL });
         bioUpdateData = result;
-        
+
         statusEl.innerText = '✓ تم التقاط بصمة الوجه بنجاح!';
         statusEl.className = 'success-text';
         playSuccessSound();
@@ -2912,18 +2912,18 @@ async function captureBioUpdateFace() {
 async function captureBioUpdateHardware() {
     const statusEl = document.getElementById('bioUpdateHardwareStatus');
     const isFaceId = bioUpdateType === 'face_hardware';
-    
+
     statusEl.classList.remove('hidden');
     statusEl.innerText = isFaceId ? 'استخدم Face ID للتسجيل...' : 'ضع إصبعك على الماسح...';
     statusEl.className = '';
-    
+
     try {
-        const result = await biometricManager.enroll(bioUpdateType, { 
-            userId: currentUser.id, 
-            userName: currentUser.name 
+        const result = await biometricManager.enroll(bioUpdateType, {
+            userId: currentUser.id,
+            userName: currentUser.name
         });
         bioUpdateData = result;
-        
+
         const successMsg = isFaceId ? '✓ تم تسجيل Face ID بنجاح!' : '✓ تم تسجيل بصمة الإصبع بنجاح!';
         statusEl.innerText = successMsg;
         statusEl.className = 'success-text';
@@ -2941,9 +2941,9 @@ async function saveBiometricUpdate() {
         alert('اختر نوع البصمة وسجلها أولاً');
         return;
     }
-    
+
     document.getElementById('loader').classList.remove('hidden');
-    
+
     try {
         const payload = {
             action: 'updateEmployee',
@@ -2958,15 +2958,15 @@ async function saveBiometricUpdate() {
             // Legacy field
             faceDescriptor: bioUpdateData.type === 'face' ? bioUpdateData.data : null
         };
-        
+
         const res = await fetch(API_URL, {
             method: 'POST',
             body: JSON.stringify(payload),
             headers: { 'Content-Type': 'text/plain' }
         });
-        
+
         const result = await res.json();
-        
+
         if (result.success) {
             AppCache.clearAll();
             // Update local user data
@@ -2976,7 +2976,7 @@ async function saveBiometricUpdate() {
                 currentUser.faceDescriptor = bioUpdateData.data;  // Already JSON string
             }
             localStorage.setItem('empSession', JSON.stringify(currentUser));
-            
+
             alert('✅ تم تحديث البصمة بنجاح! سيتم إعادة تحميل الصفحة...');
             location.reload();
         } else {
@@ -2995,7 +2995,7 @@ window.addEventListener('beforeunload', () => {
     if (faceDetectionInterval) clearInterval(faceDetectionInterval);
     if (timerInterval) clearInterval(timerInterval);
     if (geolocationWatchId !== null) navigator.geolocation.clearWatch(geolocationWatchId);
-    
+
     // Stop biometric update video if active
     if (bioUpdateVideoStream) {
         bioUpdateVideoStream.getTracks().forEach(track => track.stop());
@@ -3007,7 +3007,7 @@ function syncGeofencesWithMobileApp() {
     try {
         if (window.flutter_inappwebview && window.flutter_inappwebview.callHandler) {
             console.log("📱 Syncing geofences with Flutter app...", sitesData);
-            
+
             // Format sitesData for Flutter consumption
             const mobileSites = sitesData.map(site => ({
                 id: site.id || site.name,
@@ -3017,7 +3017,7 @@ function syncGeofencesWithMobileApp() {
                 radius: parseFloat(site.radius || 100), // Default radius of 100 meters
                 employeeId: currentUser ? currentUser.id : ''
             }));
-            
+
             window.flutter_inappwebview.callHandler('syncGeofences', JSON.stringify(mobileSites));
         } else {
             console.log("💻 Running in standard browser, mobile geofence bridge skipped.");
@@ -3035,7 +3035,7 @@ let hasShownStartNotifications = false;
 function initNotifications() {
     // Fetch notifications immediately
     fetchNotifications();
-    
+
     // Set up periodic fetching every 2 minutes
     if (notificationsInterval) clearInterval(notificationsInterval);
     notificationsInterval = setInterval(fetchNotifications, 2 * 60 * 1000);
@@ -3043,15 +3043,15 @@ function initNotifications() {
 
 async function fetchNotifications() {
     if (!currentUser || !currentUser.id) return;
-    
+
     try {
         const res = await fetch(`${API_URL}?action=getNotifications&userId=${currentUser.id}&userRole=employee`);
         const result = await res.json();
-        
+
         if (result.success) {
             notificationsData = result.notifications || [];
             updateNotificationBadge();
-            
+
             // Only show the pop-up modal on the first load of the dashboard
             if (!hasShownStartNotifications && notificationsData.length > 0) {
                 hasShownStartNotifications = true;
@@ -3064,12 +3064,12 @@ async function fetchNotifications() {
 }
 
 function showNotificationsPopupOnStart() {
-    const importantNotifs = notificationsData.filter(notif => 
+    const importantNotifs = notificationsData.filter(notif =>
         notif.type && (notif.type.includes('approved') || notif.type.includes('rejected'))
     );
-    
+
     if (importantNotifs.length === 0) return;
-    
+
     // Inject keyframe animation if not already injected
     if (!document.getElementById('notifStartStyles')) {
         const style = document.createElement('style');
@@ -3082,7 +3082,7 @@ function showNotificationsPopupOnStart() {
         `;
         document.head.appendChild(style);
     }
-    
+
     // Create overlay
     const overlay = document.createElement('div');
     overlay.id = 'notifStartOverlay';
@@ -3103,7 +3103,7 @@ function showNotificationsPopupOnStart() {
         transition: opacity 0.4s ease;
         direction: rtl;
     `;
-    
+
     // Create glass card
     const card = document.createElement('div');
     card.style.cssText = `
@@ -3118,30 +3118,30 @@ function showNotificationsPopupOnStart() {
         transform: scale(0.9);
         transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
     `;
-    
+
     // Header
     const iconHeader = document.createElement('div');
     iconHeader.innerText = '🔔';
     iconHeader.style.cssText = 'font-size: 3.5rem; margin-bottom: 15px; display: inline-block; animation: notifBounce 2s infinite alternate ease-in-out;';
-    
+
     const title = document.createElement('h3');
     title.innerText = 'تحديثات هامة لطلباتك';
     title.style.cssText = 'margin: 0 0 10px 0; font-size: 1.4rem; font-weight: 800; color: #fff;';
-    
+
     const desc = document.createElement('p');
     desc.innerText = 'لديك إشعارات جديدة بخصوص طلبات الإجازات أو البدلات:';
     desc.style.cssText = 'margin: 0 0 20px 0; font-size: 0.9rem; color: var(--text-muted);';
-    
+
     // List container
     const listContainer = document.createElement('div');
     listContainer.style.cssText = 'max-height: 240px; overflow-y: auto; margin-bottom: 25px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.2); padding: 8px;';
-    
+
     importantNotifs.forEach(notif => {
         const item = document.createElement('div');
         const isApproved = notif.type.includes('approved');
         const borderGlow = isApproved ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)';
         const bgGlow = isApproved ? 'rgba(16, 185, 129, 0.05)' : 'rgba(239, 68, 68, 0.05)';
-        
+
         item.style.cssText = `
             padding: 12px 14px;
             margin-bottom: 8px;
@@ -3153,9 +3153,9 @@ function showNotificationsPopupOnStart() {
             gap: 12px;
             align-items: flex-start;
         `;
-        
+
         const badge = isApproved ? '✅' : '❌';
-        
+
         item.innerHTML = `
             <span style="font-size: 20px; margin-top: 2px;">${badge}</span>
             <div style="flex: 1;">
@@ -3165,29 +3165,29 @@ function showNotificationsPopupOnStart() {
         `;
         listContainer.appendChild(item);
     });
-    
+
     // Got it Button
     const btn = document.createElement('button');
     btn.className = 'btn-primary';
     btn.innerText = 'فهمت وتم القراءة';
     btn.style.cssText = 'width: 100%; height: 50px; border-radius: 14px; font-weight: bold; background: linear-gradient(135deg, var(--primary), var(--primary-hover)) !important;';
-    
+
     btn.onclick = async () => {
         btn.disabled = true;
         btn.innerText = 'جاري التأكيد...';
         try {
             await Promise.all(importantNotifs.map(notif => markNotificationAsRead(notif.id)));
-        } catch(e) {
+        } catch (e) {
             console.error('Error marking start notifications as read:', e);
         }
-        
+
         overlay.style.opacity = '0';
         card.style.transform = 'scale(0.9)';
         setTimeout(() => {
             overlay.remove();
         }, 400);
     };
-    
+
     card.appendChild(iconHeader);
     card.appendChild(title);
     card.appendChild(desc);
@@ -3195,7 +3195,7 @@ function showNotificationsPopupOnStart() {
     card.appendChild(btn);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
-    
+
     setTimeout(() => {
         overlay.style.opacity = '1';
         card.style.transform = 'scale(1)';
@@ -3205,7 +3205,7 @@ function showNotificationsPopupOnStart() {
 function updateNotificationBadge() {
     const badge = document.getElementById('notificationBadge');
     if (!badge) return;
-    
+
     const count = notificationsData.length;
     if (count > 0) {
         badge.innerText = count > 99 ? '99+' : count;
@@ -3218,9 +3218,9 @@ function updateNotificationBadge() {
 function toggleNotifications() {
     const dropdown = document.getElementById('notificationDropdown');
     if (!dropdown) return;
-    
+
     const isHidden = dropdown.classList.contains('hidden');
-    
+
     if (isHidden) {
         renderNotificationsList();
         dropdown.classList.remove('hidden');
@@ -3232,12 +3232,12 @@ function toggleNotifications() {
 function renderNotificationsList() {
     const list = document.getElementById('notificationList');
     if (!list) return;
-    
+
     if (notificationsData.length === 0) {
         list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:20px;">لا توجد إشعارات جديدة</p>';
         return;
     }
-    
+
     list.innerHTML = '';
     notificationsData.forEach(notif => {
         const item = document.createElement('div');
@@ -3245,10 +3245,10 @@ function renderNotificationsList() {
         item.onmouseover = () => item.style.background = 'rgba(255,255,255,0.05)';
         item.onmouseout = () => item.style.background = 'transparent';
         item.onclick = () => markNotificationAsRead(notif.id);
-        
+
         const timeAgo = formatTimeAgo(notif.createdAt);
         const icon = getNotificationIcon(notif.type);
-        
+
         item.innerHTML = `
             <div style="display:flex; align-items:flex-start; gap:10px;">
                 <span style="font-size:20px;">${icon}</span>
@@ -3284,7 +3284,7 @@ function formatTimeAgo(dateString) {
     const diffMins = Math.floor(diffMs / 60000);
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
-    
+
     if (diffMins < 1) return 'الآن';
     if (diffMins < 60) return `منذ ${diffMins} دقيقة`;
     if (diffHours < 24) return `منذ ${diffHours} ساعة`;
@@ -3300,7 +3300,7 @@ async function markNotificationAsRead(notificationId) {
             headers: { 'Content-Type': 'text/plain' }
         });
         const result = await res.json();
-        
+
         if (result.success) {
             // Remove from local data
             notificationsData = notificationsData.filter(n => n.id !== notificationId);
@@ -3314,7 +3314,7 @@ async function markNotificationAsRead(notificationId) {
 
 async function markAllNotificationsAsRead() {
     if (!currentUser || !currentUser.id) return;
-    
+
     try {
         const res = await fetch(API_URL, {
             method: 'POST',
@@ -3322,7 +3322,7 @@ async function markAllNotificationsAsRead() {
             headers: { 'Content-Type': 'text/plain' }
         });
         const result = await res.json();
-        
+
         if (result.success) {
             notificationsData = [];
             updateNotificationBadge();
@@ -3348,22 +3348,22 @@ function showMyRequests() {
     // Set default filter to 'all'
     const filterSelect = document.getElementById('requestTypeFilter');
     if (filterSelect) filterSelect.value = 'all';
-    
+
     // Initial render from local cache/variables
     renderMyRequestsList();
-    
+
     // Fetch fresh data in the background
     fetchMyRequestsFresh();
 }
 
 async function fetchMyRequestsFresh() {
     if (!currentUser || !currentUser.id) return;
-    
+
     try {
         const cacheKeyData = `portal_initial_data_${currentUser.id}`;
         const res = await fetch(`${API_URL}?action=getPortalInitialData&employeeId=${encodeURIComponent(currentUser.id)}`);
         const dataResult = await res.json();
-        
+
         if (dataResult.success) {
             sitesData = dataResult.sites || [];
             allAttendanceData = dataResult.attendance || [];
@@ -3371,7 +3371,7 @@ async function fetchMyRequestsFresh() {
             allAllowanceRequests = dataResult.allowanceRequests || [];
             allSiteRequests = dataResult.siteRequests || [];
             allDeviceChangeRequests = dataResult.deviceChangeRequests || [];
-            
+
             // Save to local cache
             const cachedData = AppCache.get(cacheKeyData) || {};
             AppCache.set(cacheKeyData, {
@@ -3383,7 +3383,7 @@ async function fetchMyRequestsFresh() {
                 siteRequests: allSiteRequests,
                 deviceChangeRequests: allDeviceChangeRequests
             });
-            
+
             // Re-render if the user is still on the requests page
             const currentSection = document.getElementById('myRequestsSection');
             if (currentSection && !currentSection.classList.contains('hidden')) {
@@ -3399,19 +3399,19 @@ function renderMyRequestsList() {
     const filterSelect = document.getElementById('requestTypeFilter');
     const container = document.getElementById('myRequestsListContainer');
     if (!container) return;
-    
+
     const filter = filterSelect ? filterSelect.value : 'all';
     let list = [];
-    
+
     // 1. Leave Requests (Group consecutive days with same reason and status)
     if (filter === 'all' || filter === 'leave') {
         const sortedLeaves = [...allLeaveRequests].sort((a, b) => new Date(a.leaveDate) - new Date(b.leaveDate));
         const groupedLeaves = [];
-        
+
         sortedLeaves.forEach(req => {
             const lastGroup = groupedLeaves[groupedLeaves.length - 1];
-            if (lastGroup && 
-                lastGroup.status === req.status && 
+            if (lastGroup &&
+                lastGroup.status === req.status &&
                 lastGroup.reason === req.reason &&
                 (new Date(req.leaveDate) - new Date(lastGroup.endDate)) <= 24 * 60 * 60 * 1000 * 1.5) {
                 lastGroup.endDate = req.leaveDate;
@@ -3433,10 +3433,10 @@ function renderMyRequestsList() {
                 });
             }
         });
-        
+
         list.push(...groupedLeaves);
     }
-    
+
     // 2. Allowance Requests
     if (filter === 'all' || filter === 'allowance') {
         allAllowanceRequests.forEach(req => {
@@ -3456,7 +3456,7 @@ function renderMyRequestsList() {
             });
         });
     }
-    
+
     // 3. Site Requests
     if (filter === 'all' || filter === 'site') {
         allSiteRequests.forEach(req => {
@@ -3473,7 +3473,7 @@ function renderMyRequestsList() {
             });
         });
     }
-    
+
     // 4. Device Change Requests
     if (filter === 'all' || filter === 'device') {
         allDeviceChangeRequests.forEach(req => {
@@ -3490,10 +3490,10 @@ function renderMyRequestsList() {
             });
         });
     }
-    
+
     // Sort all requests by creation date descending
     list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    
+
     if (list.length === 0) {
         container.innerHTML = `
             <div style="text-align: center; color: var(--text-muted); padding: 40px 20px;">
@@ -3503,29 +3503,29 @@ function renderMyRequestsList() {
         `;
         return;
     }
-    
+
     let html = '';
     list.forEach(req => {
         const dateStr = formatCairoDate(req.createdAt);
         const statusMeta = getRequestStatusMeta(req.status);
-        
+
         let cardTitle = '';
         let cardIcon = '';
         let cardBody = '';
         let detailsHtml = '';
-        
+
         if (req.type === 'leave') {
             cardIcon = '📅';
             cardTitle = 'طلب إجازة';
-            const rangeText = req.daysCount === 1 
+            const rangeText = req.daysCount === 1
                 ? `يوم ${formatCairoDate(req.startDate)}`
                 : `من ${formatCairoDate(req.startDate)} إلى ${formatCairoDate(req.endDate)} (${req.daysCount} أيام)`;
-            
+
             cardBody = `
                 <div><strong>الفترة:</strong> ${rangeText}</div>
                 <div><strong>نوع الإجازة:</strong> ${req.reason}</div>
             `;
-            
+
             if (req.status === 'rejected' && req.rejectionReason) {
                 detailsHtml = `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(239,68,68,0.2); color: var(--danger); font-size: 0.85rem;">
                     <strong>سبب الرفض:</strong> ${req.rejectionReason}
@@ -3535,7 +3535,7 @@ function renderMyRequestsList() {
                     <strong>بواسطة:</strong> ${req.approvedBy || 'HR'}
                 </div>`;
             }
-        } 
+        }
         else if (req.type === 'allowance') {
             cardIcon = '💰';
             cardTitle = 'طلب زيادة بدلات';
@@ -3545,7 +3545,7 @@ function renderMyRequestsList() {
                 <div><strong>المبلغ المطلوب:</strong> <span style="color:#f59e0b; font-weight:bold;">${parseFloat(req.amount).toFixed(2)} ج.م</span></div>
                 ${req.note ? `<div><strong>ملاحظة:</strong> ${req.note}</div>` : ''}
             `;
-            
+
             if (req.status === 'rejected' && (req.rejectionReason || req.adminNote)) {
                 detailsHtml = `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(239,68,68,0.2); color: var(--danger); font-size: 0.85rem;">
                     <strong>السبب:</strong> ${req.rejectionReason || req.adminNote}
@@ -3565,7 +3565,7 @@ function renderMyRequestsList() {
                 ${req.note ? `<div><strong>ملاحظة الانتقالات:</strong> ${req.note}</div>` : ''}
                 ${req.mapLink ? `<div style="margin-top: 4px;"><a href="${req.mapLink}" target="_blank" style="color: #6366f1; text-decoration: underline; font-size: 0.85rem;">📍 عرض الموقع على الخريطة</a></div>` : ''}
             `;
-            
+
             if (req.status === 'rejected') {
                 detailsHtml = `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(239,68,68,0.2); color: var(--danger); font-size: 0.85rem;">
                     <strong>سبب الرفض:</strong> تم رفض الموقع من قبل الإدارة
@@ -3583,7 +3583,7 @@ function renderMyRequestsList() {
                 <div><strong>الجهاز المطلوب اعتماده:</strong> ${req.newDeviceModel || 'غير معروف'}</div>
                 ${req.reason ? `<div><strong>سبب التغيير:</strong> ${req.reason}</div>` : ''}
             `;
-            
+
             if (req.status === 'rejected' && req.adminNote) {
                 detailsHtml = `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(239,68,68,0.2); color: var(--danger); font-size: 0.85rem;">
                     <strong>ملاحظة الإدارة:</strong> ${req.adminNote}
@@ -3594,7 +3594,7 @@ function renderMyRequestsList() {
                 </div>`;
             }
         }
-        
+
         html += `
             <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 18px; padding: 16px; direction: rtl; text-align: right; box-shadow: 0 4px 15px rgba(0,0,0,0.1); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); margin-bottom: 8px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
@@ -3630,7 +3630,7 @@ function renderMyRequestsList() {
             </div>
         `;
     });
-    
+
     container.innerHTML = html;
 }
 

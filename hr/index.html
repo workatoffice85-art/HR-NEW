@@ -664,13 +664,16 @@
             </div>
             <!-- Employees Tab -->
             <div id="tab-employees" class="tab-content hidden">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:10px;">
+                <div
+                    style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:10px;">
                     <div>
                         <h2 style="margin:0;">قائمة الموظفين</h2>
-                        <small style="color:var(--text-muted);">إدارة الحسابات ومتابعة النشاط وفرز وحذف الحسابات غير النشطة</small>
+                        <small style="color:var(--text-muted);">إدارة الحسابات ومتابعة النشاط وفرز وحذف الحسابات غير
+                            النشطة</small>
                     </div>
                     <div style="display:flex; gap:10px;">
-                        <button class="btn-primary" style="width:auto; padding:8px 15px;" onclick="refreshData()">تحديث مجمع 🔄</button>
+                        <button class="btn-primary" style="width:auto; padding:8px 15px;" onclick="refreshData()">تحديث
+                            مجمع 🔄</button>
                         <button id="btnAddEmployee" class="btn-primary" style="width:auto; background:var(--secondary);"
                             onclick="openEmployeeModal()">+ إضافة موظف</button>
                     </div>
@@ -678,35 +681,44 @@
 
                 <!-- Filter & Search Bar -->
                 <div class="glass-card" style="margin-bottom: 20px; padding: 15px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                    <div
+                        style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
                         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; flex:1;">
-                            <input type="text" id="employeeSearchInput" placeholder="🔍 بحث بالاسم أو البريد أو الهاتف..." 
-                                oninput="filterEmployeesList()" 
+                            <input type="text" id="employeeSearchInput"
+                                placeholder="🔍 بحث بالاسم أو البريد أو الهاتف..." oninput="filterEmployeesList()"
                                 style="min-width: 240px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--card-border); background: rgba(0,0,0,0.2); color: inherit;">
-                            
+
                             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                                <button type="button" class="btn-filter active" id="btnFilterAll" onclick="setEmployeeFilter('all')">
+                                <button type="button" class="btn-filter active" id="btnFilterAll"
+                                    onclick="setEmployeeFilter('all')">
                                     الكل <span id="countEmpAll" style="opacity:0.8;">(0)</span>
                                 </button>
-                                <button type="button" class="btn-filter" id="btnFilterInactive" onclick="setEmployeeFilter('inactive')" style="color:#ef4444; border-color:rgba(239,68,68,0.3);">
+                                <button type="button" class="btn-filter" id="btnFilterInactive"
+                                    onclick="setEmployeeFilter('inactive')"
+                                    style="color:#ef4444; border-color:rgba(239,68,68,0.3);">
                                     غير النشطين ⚠️ <span id="countEmpInactive" style="font-weight:bold;">(0)</span>
                                 </button>
-                                <button type="button" class="btn-filter" id="btnFilterNever" onclick="setEmployeeFilter('never')">
+                                <button type="button" class="btn-filter" id="btnFilterNever"
+                                    onclick="setEmployeeFilter('never')">
                                     لم يحضروا أبداً ❌ <span id="countEmpNever">(0)</span>
                                 </button>
-                                <button type="button" class="btn-filter" id="btnFilterLongInactive" onclick="setEmployeeFilter('long_inactive')">
+                                <button type="button" class="btn-filter" id="btnFilterLongInactive"
+                                    onclick="setEmployeeFilter('long_inactive')">
                                     منقطعون 30+ يوم ⏱️ <span id="countEmpLongInactive">(0)</span>
                                 </button>
-                                <button type="button" class="btn-filter" id="btnFilterActive" onclick="setEmployeeFilter('active')">
+                                <button type="button" class="btn-filter" id="btnFilterActive"
+                                    onclick="setEmployeeFilter('active')">
                                     النشطين فقط ✅ <span id="countEmpActive">(0)</span>
                                 </button>
                             </div>
                         </div>
 
                         <div id="bulkDeleteContainer" style="display:none; align-items:center; gap:8px;">
-                            <button class="btn-danger" onclick="bulkDeleteSelectedEmployees()" style="padding: 8px 16px; font-size: 0.85rem; font-weight: bold; background: #ef4444; color: #fff; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                            <button class="btn-danger" onclick="bulkDeleteSelectedEmployees()"
+                                style="padding: 8px 16px; font-size: 0.85rem; font-weight: bold; background: #ef4444; color: #fff; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
                                 <span>حذف المحددين 🗑️</span>
-                                <span id="selectedCountBadge" style="background: rgba(0,0,0,0.3); padding: 2px 7px; border-radius: 10px;">0</span>
+                                <span id="selectedCountBadge"
+                                    style="background: rgba(0,0,0,0.3); padding: 2px 7px; border-radius: 10px;">0</span>
                             </button>
                         </div>
                     </div>
@@ -717,7 +729,8 @@
                         <thead>
                             <tr>
                                 <th id="thEmployeeCheckbox" style="padding: 15px; width: 40px; text-align: center;">
-                                    <input type="checkbox" id="selectAllEmployeesCheckbox" onchange="toggleSelectAllEmployees(this.checked)" title="تحديد الكل">
+                                    <input type="checkbox" id="selectAllEmployeesCheckbox"
+                                        onchange="toggleSelectAllEmployees(this.checked)" title="تحديد الكل">
                                 </th>
                                 <th style="padding: 15px;">الاسم</th>
                                 <th style="padding: 15px;">البريد</th>
@@ -988,7 +1001,8 @@
                         </div>
                         <div class="input-group">
                             <label>احتساب الإضافي بعد ساعات العمل</label>
-                            <small style="color:var(--text-muted); display:block;">يتم احتساب الإضافي تلقائياً عندما يتجاوز الموظف 8 ساعات عمل من وقت تسجيل الحضور.</small>
+                            <small style="color:var(--text-muted); display:block;">يتم احتساب الإضافي تلقائياً عندما
+                                يتجاوز الموظف 8 ساعات عمل من وقت تسجيل الحضور.</small>
                         </div>
                         <div class="input-group">
                             <label>أيام الإجازة في الأسبوع</label>
@@ -1014,10 +1028,12 @@
                     </div>
 
                     <div class="glass-card" style="padding:25px;">
-                        <h3 style="margin-bottom:20px; color:var(--secondary);">إعدادات ملخص البريد والمساعد التلقائي 📧</h3>
+                        <h3 style="margin-bottom:20px; color:var(--secondary);">إعدادات ملخص البريد والمساعد التلقائي 📧
+                        </h3>
                         <div class="input-group">
                             <label>إيميلات استلام ملخص لوحة التحكم (مفصولة بفاصلة)</label>
-                            <textarea id="setEmailDashboardEmails" placeholder="example@mail.com, manager@mail.com" rows="3" style="resize: vertical;"></textarea>
+                            <textarea id="setEmailDashboardEmails" placeholder="example@mail.com, manager@mail.com"
+                                rows="3" style="resize: vertical;"></textarea>
                         </div>
                         <div class="input-group" style="margin-bottom:15px;">
                             <label>وقت إرسال الملخص التلقائي يومياً (على رأس الساعة المحددة)</label>
@@ -1029,7 +1045,8 @@
                             </label>
                         </div>
                         <button class="btn-primary" onclick="saveSettings()">حفظ إعدادات ملخص البريد</button>
-                        <button class="btn-primary" style="background:#4f46e5; margin-top:10px;" onclick="sendEmailDashboard()">إرسال ملخص البريد يدوياً الآن 📧</button>
+                        <button class="btn-primary" style="background:#4f46e5; margin-top:10px;"
+                            onclick="sendEmailDashboard()">إرسال ملخص البريد يدوياً الآن 📧</button>
 
                         <hr style="border-color: rgba(255,255,255,0.1); margin: 20px 0;">
 
@@ -1050,46 +1067,68 @@
                     </div>
 
                     <!-- Backup & Recovery Section -->
-                    <div class="glass-card" style="padding:25px; grid-column: 1 / -1; border: 1px solid rgba(16, 185, 129, 0.25); background: linear-gradient(135deg, rgba(16, 185, 129, 0.03) 0%, rgba(30, 41, 59, 0.5) 100%);">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
+                    <div class="glass-card"
+                        style="padding:25px; grid-column: 1 / -1; border: 1px solid rgba(16, 185, 129, 0.25); background: linear-gradient(135deg, rgba(16, 185, 129, 0.03) 0%, rgba(30, 41, 59, 0.5) 100%);">
+                        <div
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
                             <h3 style="margin:0; color:#34d399; display:flex; align-items:center; gap:8px;">
                                 🛡️ مركز النسخ الاحتياطي ومطابقة البيانات (Backup & Recovery)
                             </h3>
-                            <span id="backupSyncBadge" style="background:rgba(59, 130, 246, 0.15); color:#60a5fa; border:1px solid rgba(59, 130, 246, 0.3); border-radius:20px; padding: 5px 14px; font-size:0.85rem; font-weight:600;">
+                            <span id="backupSyncBadge"
+                                style="background:rgba(59, 130, 246, 0.15); color:#60a5fa; border:1px solid rgba(59, 130, 246, 0.3); border-radius:20px; padding: 5px 14px; font-size:0.85rem; font-weight:600;">
                                 جاري فحص الحالة...
                             </span>
                         </div>
                         <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:18px;">
-                            نظام الحماية والمطابقة المزدوج: قاعدة البيانات السحابية (Supabase) متصلة بالنسخة الاحتياطية الدائمة في (Google Sheets). يمكنك التحقق من مطابقة البيانات لحظياً أو عمل مزامنة شاملة أو تنزيل نسخة أوفلاين.
+                            نظام الحماية والمطابقة المزدوج: قاعدة البيانات السحابية (Supabase) متصلة بالنسخة الاحتياطية
+                            الدائمة في (Google Sheets). يمكنك التحقق من مطابقة البيانات لحظياً أو عمل مزامنة شاملة أو
+                            تنزيل نسخة أوفلاين.
                         </p>
-                        
-                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:15px; margin-bottom:20px;">
-                            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:14px; text-align:center;">
-                                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">الموظفون في Supabase</div>
-                                <div id="backupSbEmpCount" style="font-size:1.6rem; font-weight:bold; color:var(--primary);">-</div>
+
+                        <div
+                            style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:15px; margin-bottom:20px;">
+                            <div
+                                style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:14px; text-align:center;">
+                                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">الموظفون في
+                                    Supabase</div>
+                                <div id="backupSbEmpCount"
+                                    style="font-size:1.6rem; font-weight:bold; color:var(--primary);">-</div>
                             </div>
-                            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:14px; text-align:center;">
-                                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">الموظفون في Google Sheets</div>
-                                <div id="backupGsEmpCount" style="font-size:1.6rem; font-weight:bold; color:#10b981;">-</div>
+                            <div
+                                style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:14px; text-align:center;">
+                                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">الموظفون في
+                                    Google Sheets</div>
+                                <div id="backupGsEmpCount" style="font-size:1.6rem; font-weight:bold; color:#10b981;">-
+                                </div>
                             </div>
-                            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:14px; text-align:center;">
-                                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">سيرفر Google Apps Script</div>
-                                <div id="backupGsStatus" style="font-size:1.1rem; font-weight:bold; color:#38bdf8;">فحص...</div>
+                            <div
+                                style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:14px; text-align:center;">
+                                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">سيرفر Google
+                                    Apps Script</div>
+                                <div id="backupGsStatus" style="font-size:1.1rem; font-weight:bold; color:#38bdf8;">
+                                    فحص...</div>
                             </div>
                         </div>
 
-                        <div id="backupStatusText" style="margin-bottom:18px; font-size:0.9rem; padding:10px 14px; border-radius:8px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); color:var(--text-muted);">
+                        <div id="backupStatusText"
+                            style="margin-bottom:18px; font-size:0.9rem; padding:10px 14px; border-radius:8px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); color:var(--text-muted);">
                             جاري فحص تطابق البيانات بين السحابة وشيت جوجل...
                         </div>
 
                         <div style="display:flex; gap:12px; flex-wrap:wrap;">
-                            <button id="btnTriggerBackup" class="btn-primary" style="background:#10b981; width:auto; padding:10px 22px; font-weight:600; display:flex; align-items:center; gap:6px;" onclick="triggerManualBackup()">
+                            <button id="btnTriggerBackup" class="btn-primary"
+                                style="background:#10b981; width:auto; padding:10px 22px; font-weight:600; display:flex; align-items:center; gap:6px;"
+                                onclick="triggerManualBackup()">
                                 ⚡ مزامنة وتحديث Google Sheets الآن
                             </button>
-                            <button class="btn-primary" style="background:#6366f1; width:auto; padding:10px 22px; font-weight:600; display:flex; align-items:center; gap:6px;" onclick="downloadFullBackupJson()">
+                            <button class="btn-primary"
+                                style="background:#6366f1; width:auto; padding:10px 22px; font-weight:600; display:flex; align-items:center; gap:6px;"
+                                onclick="downloadFullBackupJson()">
                                 💾 تنزيل نسخة احتياطية كاملة (JSON File)
                             </button>
-                            <button class="btn-secondary" style="width:auto; padding:10px 16px; background:transparent; border:1px solid rgba(255,255,255,0.15);" onclick="loadBackupStatus()">
+                            <button class="btn-secondary"
+                                style="width:auto; padding:10px 16px; background:transparent; border:1px solid rgba(255,255,255,0.15);"
+                                onclick="loadBackupStatus()">
                                 🔄 فحص التطابق
                             </button>
                         </div>
@@ -1249,7 +1288,8 @@
     <div id="manualAttendanceModal" class="modal hidden">
         <div class="modal-content" style="max-width:500px;">
             <input type="hidden" id="manualAttendanceId" value="">
-            <h3 id="manualAttendanceModalTitle" style="margin-bottom:15px; color:var(--text-main);">➕ تسجيل حضور يدوي</h3>
+            <h3 id="manualAttendanceModalTitle" style="margin-bottom:15px; color:var(--text-main);">➕ تسجيل حضور يدوي
+            </h3>
             <div class="input-group">
                 <label>اختيار الموظف *</label>
                 <select id="manualEmpId" required>

@@ -1840,15 +1840,15 @@ export default async function handler(req, res) {
 
             const today = getCairoDateString(new Date());
             const todayAtt = (attendance || []).filter(r => r.checkIn && r.checkIn.startsWith(today));
-            
+
             // Filter out admin and hr from active employee list
             const activeEmployees = (empRes || []).filter(e => e.role !== 'admin' && e.role !== 'hr');
             const presentIds = new Set(todayAtt.map(r => String(r.employeeId)));
             const presentCount = presentIds.size;
-            
+
             const todayApprovedLeaves = (leaveRequests || []).filter(r => r.status === 'approved' && r.leaveDate === today);
             const leaveEmpIds = new Set(todayApprovedLeaves.map(l => String(l.employeeId)));
-            
+
             // Absent means: not present AND not on approved leave today
             const absentEmployeesList = activeEmployees.filter(e => !presentIds.has(String(e.id)) && !leaveEmpIds.has(String(e.id)));
 
@@ -1902,13 +1902,13 @@ export default async function handler(req, res) {
                             </thead>
                             <tbody>
                 `;
-                
+
                 presentEmployeesList.forEach((emp) => {
                     const empAtts = todayAtt.filter(r => String(r.employeeId) === String(emp.id));
                     empAtts.forEach((att) => {
                         const checkInTime = formatCairoTimeHelper(att.checkIn);
                         const checkOutTime = att.checkOut ? formatCairoTimeHelper(att.checkOut) : (att.status === 'no_checkout' ? 'لم ينصرف' : 'حاضر الآن');
-                        
+
                         let statusText = 'حاضر';
                         let statusColor = '#10b981';
                         let statusBg = 'rgba(16, 185, 129, 0.1)';
@@ -1925,7 +1925,7 @@ export default async function handler(req, res) {
                             statusColor = '#f59e0b';
                             statusBg = 'rgba(245, 158, 11, 0.1)';
                         }
-                        
+
                         presentHtml += `
                                 <tr style="border-bottom: 1px solid #f1f5f9;">
                                     <td align="right" style="font-size: 13px; color: #0f172a; font-weight: bold; font-family: 'Cairo', 'Segoe UI', sans-serif;">${emp.name}</td>
@@ -1939,7 +1939,7 @@ export default async function handler(req, res) {
                         `;
                     });
                 });
-                
+
                 presentHtml += `
                             </tbody>
                         </table>
@@ -1968,13 +1968,13 @@ export default async function handler(req, res) {
                             </thead>
                             <tbody>
                 `;
-                
+
                 allAbsentList.forEach(emp => {
                     const isOnLeave = leaveEmpIds.has(String(emp.id));
                     const statusText = isOnLeave ? 'إجازة معتمدة' : 'غائب';
                     const statusColor = isOnLeave ? '#3b82f6' : '#ef4444';
                     const statusBg = isOnLeave ? 'rgba(59, 130, 246, 0.1)' : 'rgba(239, 68, 68, 0.1)';
-                    
+
                     absentHtml += `
                                 <tr style="border-bottom: 1px solid #f1f5f9;">
                                     <td align="right" style="font-size: 13px; color: #0f172a; font-weight: bold; font-family: 'Cairo', 'Segoe UI', sans-serif;">${emp.name}</td>
@@ -1984,7 +1984,7 @@ export default async function handler(req, res) {
                                 </tr>
                     `;
                 });
-                
+
                 absentHtml += `
                             </tbody>
                         </table>
@@ -2737,11 +2737,11 @@ export default async function handler(req, res) {
                         weekendDays = weekendRow.value.split(',').map(d => parseInt(d.trim())).filter(d => !isNaN(d));
                     }
                 }
-                
+
                 const checkInDateObj = new Date(existing.checkIn);
                 const dayOfWeek = checkInDateObj.getDay();
                 const checkInTimeStr = existing.checkIn.substring(11, 16);
-                
+
                 const checkInDateStr = existing.checkIn.substring(0, 10);
                 const { data: holidayData } = await supabase.from('official_holidays').select('*').eq('holidayDate', checkInDateStr).maybeSingle();
                 const isOfficialHoliday = holidayData !== null;
@@ -4203,9 +4203,9 @@ export default async function handler(req, res) {
                     url: GOOGLE_SCRIPT_URL
                 },
                 isSynced,
-                message: isSynced 
-                    ? "النسخة الاحتياطية متطابقة بنسبة 100% مع قاعدة البيانات." 
-                    : (gsOnline 
+                message: isSynced
+                    ? "النسخة الاحتياطية متطابقة بنسبة 100% مع قاعدة البيانات."
+                    : (gsOnline
                         ? `يوجد اختلاف: Supabase به (${sbEmpCount || 0}) موظف بينما Google Sheets به (${gsEmpCount || 0}) موظف. اضغط على زر المزامنة الآن.`
                         : "تعذر الاتصال بـ Google Sheets حالياً (استجابة خوادم جوجل استغرقت وقتاً أطول). يرجى الضغط على زر إعادة الفحص.")
             });
