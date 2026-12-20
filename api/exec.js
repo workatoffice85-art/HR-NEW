@@ -1135,8 +1135,8 @@ function getCairoDateString(date = new Date()) {
     return `${year}-${month}-${day}`;
 }
 
-// Helper: Calculate overtime hours (after overtimeStartTime e.g. 19:00)
-function calculateOvertimeHours(checkIn, checkOut, overtimeStartTime = "19:00") {
+// Helper: Calculate overtime hours after employee completes 8 hours of work
+function calculateOvertimeHours(checkIn, checkOut) {
     if (!checkIn || !checkOut) return 0;
     try {
         const outStr = String(checkOut);
@@ -1145,18 +1145,19 @@ function calculateOvertimeHours(checkIn, checkOut, overtimeStartTime = "19:00") 
         if (!outMatch) return 0;
         const checkoutTotalMins = parseInt(outMatch[1], 10) * 60 + parseInt(outMatch[2], 10);
 
-        const [otH, otM] = (overtimeStartTime || "19:00").split(':').map(n => parseInt(n, 10) || 0);
-        const otStartTotalMins = otH * 60 + otM;
-
+        // استخراج وقت الدخول وتحويله لدقائق
         let checkinTotalMins = 0;
         const inMatch = inStr.match(/(?:T|\b)(\d{2}):(\d{2})/);
         if (inMatch) {
             checkinTotalMins = parseInt(inMatch[1], 10) * 60 + parseInt(inMatch[2], 10);
         }
 
-        const effectiveStartMins = Math.max(otStartTotalMins, checkinTotalMins);
-        if (checkoutTotalMins > effectiveStartMins) {
-            return parseFloat(((checkoutTotalMins - effectiveStartMins) / 60).toFixed(2));
+        // حساب نهاية ساعات العمل العادية (8 ساعات من وقت الدخول)
+        const regularEndMins = checkinTotalMins + 8 * 60; // 8 ساعات = 480 دقيقة
+
+        if (checkoutTotalMins > regularEndMins) {
+            // ساعات الزيادة بعد إتمام 8 ساعات
+            return parseFloat(((checkoutTotalMins - regularEndMins) / 60).toFixed(2));
         }
     } catch (e) {
         console.error("calculateOvertimeHours error:", e);
@@ -2676,13 +2677,10 @@ export default async function handler(req, res) {
             // Fetch overtimeStartTime setting (default 19:00)
             let overtimeStartTime = "19:00";
             try {
-                const { data: otSet } = await supabase.from('settings').select('value').eq('key', 'overtimeStartTime').maybeSingle();
-                if (otSet && otSet.value) overtimeStartTime = otSet.value;
-            } catch (e) {
-                console.error("Error fetching overtimeStartTime:", e);
-            }
+                // Note: Overtime now calculated based on 8 hours from check-in time
+            // (removed overtimeStartTime setting fetch for new calculation logic)
 
-            const overtimeHours = calculateOvertimeHours(existing[0].checkIn, serverCheckoutTime, overtimeStartTime);
+            const overtimeHours = calculateOvertimeHours(existing[0].checkIn, serverCheckoutTime);
 
             const checkoutPayload = {
                 checkOut: serverCheckoutTime,
@@ -2774,12 +2772,10 @@ export default async function handler(req, res) {
             let overtimeStartTime = "19:00";
             try {
                 const { data: otSet } = await supabase.from('settings').select('value').eq('key', 'overtimeStartTime').maybeSingle();
-                if (otSet && otSet.value) overtimeStartTime = otSet.value;
-            } catch (e) {
-                console.error("Error fetching overtimeStartTime:", e);
-            }
+    // Note: Overtime now calculated based on 8 hours from check-in time
+            // (removed overtimeStartTime setting fetch for new calculation logic)
 
-            const overtimeHours = calculateOvertimeHours(existing.checkIn, finalCheckoutTime, overtimeStartTime);
+            const overtimeHours = calculateOvertimeHours(existing.checkIn, finalCheckoutTime);
 
             const checkoutPayload = {
                 checkOut: finalCheckoutTime,
@@ -2901,7 +2897,7 @@ export default async function handler(req, res) {
                 status = "late";
             }
 
-            const overtimeHours = checkOutISO ? calculateOvertimeHours(checkInISO, checkOutISO, overtimeStartTime) : 0;
+            const overtimeHours = checkOutISO ? calculateOvertimeHours(checkInISO, checkOutISO) : 0;
 
             const payload = {
                 employeeId: emp.id,
@@ -3020,7 +3016,7 @@ export default async function handler(req, res) {
                 status = "late";
             }
 
-            const overtimeHours = checkOutISO ? calculateOvertimeHours(checkInISO, checkOutISO, overtimeStartTime) : 0;
+            const overtimeHours = checkOutISO ? calculateOvertimeHours(checkInISO, checkOutISO) : 0;
 
             const updatePayload = {
                 employeeId: targetEmployeeId,

@@ -237,8 +237,8 @@ function formatCairoDate(isoString) {
     return `${day}/${parseInt(month, 10)}/${year}`;
 }
 
-// Helper: Calculate overtime hours after overtimeStartTime (default: 19:00)
-function calculateOvertimeHours(checkIn, checkOut, overtimeStartTime = "19:00") {
+// Helper: Calculate overtime hours after employee completes 8 hours of work
+function calculateOvertimeHours(checkIn, checkOut) {
     if (!checkIn || !checkOut) return 0;
     try {
         const outStr = String(checkOut);
@@ -247,18 +247,19 @@ function calculateOvertimeHours(checkIn, checkOut, overtimeStartTime = "19:00") 
         if (!outMatch) return 0;
         const checkoutTotalMins = parseInt(outMatch[1], 10) * 60 + parseInt(outMatch[2], 10);
 
-        const [otH, otM] = (overtimeStartTime || "19:00").split(':').map(n => parseInt(n, 10) || 0);
-        const otStartTotalMins = otH * 60 + otM;
-
+        // استخراج وقت الدخول وتحويله لدقائق
         let checkinTotalMins = 0;
         const inMatch = inStr.match(/(?:T|\b)(\d{2}):(\d{2})/);
         if (inMatch) {
             checkinTotalMins = parseInt(inMatch[1], 10) * 60 + parseInt(inMatch[2], 10);
         }
 
-        const effectiveStartMins = Math.max(otStartTotalMins, checkinTotalMins);
-        if (checkoutTotalMins > effectiveStartMins) {
-            return parseFloat(((checkoutTotalMins - effectiveStartMins) / 60).toFixed(2));
+        // حساب نهاية ساعات العمل العادية (8 ساعات من وقت الدخول)
+        const regularEndMins = checkinTotalMins + 8 * 60; // 8 ساعات = 480 دقيقة
+
+        if (checkoutTotalMins > regularEndMins) {
+            // ساعات الزيادة بعد إتمام 8 ساعات
+            return parseFloat(((checkoutTotalMins - regularEndMins) / 60).toFixed(2));
         }
     } catch (e) {
         console.error("calculateOvertimeHours error:", e);
@@ -2623,14 +2624,15 @@ function renderMyReports(data, monthStr) {
     });
 
     let totalLates = lateDates.size; // Only count one late per unique date
-    let totalOvertime = overtimeDates.size; // Only count one overtime per unique date
+    // Count days where employee worked beyond 8 hours (using new calculation)
+    let totalOvertime = afterWorkOvertimeDates.size; // Days with >8 hours work
     const afterWorkOvertimeDates = new Set();
     const fullReport = [];
 
     // Add Present Records
     presentRecords.forEach(record => {
         const dateKey = record.checkIn ? record.checkIn.slice(0, 10) : null;
-        const isAfterWork = calculateOvertimeHours(record.checkIn, record.checkOut, appSettings.overtimeStartTime || "19:00") > 0;
+        const isAfterWork = calculateOvertimeHours(record.checkIn, record.checkOut) > 0;
         if (dateKey && isAfterWork) {
             afterWorkOvertimeDates.add(dateKey);
         }
