@@ -2755,9 +2755,10 @@ function renderMyReports(data, monthStr) {
     // Add Present Records
     presentRecords.forEach(record => {
         const dateKey = record.checkIn ? record.checkIn.slice(0, 10) : null;
-        if (dateKey && record.status !== 'no_checkout') {
-            totalAfterWorkHours += calculateOvertimeHours(record.checkIn, record.checkOut);
-        }
+        const afterWorkHours = dateKey && record.status !== 'no_checkout'
+            ? calculateOvertimeHours(record.checkIn, record.checkOut)
+            : 0;
+        totalAfterWorkHours += afterWorkHours;
 
         if (dateKey) {
             const transportValue = getCurrentTransportPrice(record);
@@ -2771,7 +2772,7 @@ function renderMyReports(data, monthStr) {
             date: record.checkIn, // Keep as ISO string
             checkIn: record.checkIn,
             checkOut: record.checkOut,
-            isAfterWorkOvertime: isAfterWork,
+            isAfterWorkOvertime: afterWorkHours > 0,
             siteName: record.siteName || '-',
             status: record.status, // 'present' or 'late'
             transport: getCurrentTransportPrice(record),
