@@ -616,9 +616,10 @@
         }
     </style>
 
+    <link rel="stylesheet" href="../assets/interface.css">
 </head>
 
-<body>
+<body class="staff">
     <!-- Ambient Dynamic Background Circles -->
     <div class="bg-glow bg-glow-1"></div>
     <div class="bg-glow bg-glow-2"></div>
@@ -632,28 +633,32 @@
                 <h2>تسجيل الدخول للموظفين</h2>
             </div>
             <div class="input-group">
-                <label>البريد الإلكتروني أو رقم الهاتف</label>
-                <input type="text" id="loginIdentifier" placeholder="user@company.com أو 010xxxxxxxx">
+                <label for="loginIdentifier">البريد الإلكتروني أو رقم الهاتف</label>
+                <input type="text" id="loginIdentifier" autocomplete="username" dir="auto" placeholder="user@company.com أو 010xxxxxxxx">
             </div>
             <div class="input-group">
-                <label>كلمة المرور</label>
-                <input type="password" id="loginPass" placeholder="******">
+                <label for="loginPass">كلمة المرور</label>
+                <div class="password-field">
+                    <input type="password" id="loginPass" autocomplete="current-password" placeholder="••••••••">
+                    <button type="button" aria-controls="loginPass" onclick="const field = this.previousElementSibling; field.type = field.type === 'password' ? 'text' : 'password'; this.textContent = field.type === 'password' ? 'إظهار' : 'إخفاء'">إظهار</button>
+                </div>
             </div>
-            <button class="btn-primary" onclick="login()">دخول</button>
-            <div id="loginError" class="error-text hidden" style="margin-top:15px; padding:10px; text-align:center;">
+            <button id="loginSubmit" class="btn-primary" onclick="login()">تسجيل الدخول</button>
+            <a class="portal-return" href="../index.html">العودة لاختيار البوابة</a>
+            <div id="loginError" role="alert" class="error-text hidden" style="margin-top:15px; padding:10px; text-align:center;">
             </div>
-            <span class="link-text" onclick="showSection('otpSection')">أنت موظف جديد؟ سجل حسابك الآن</span>
+            <button type="button" class="link-text register-link" onclick="showSection('otpSection')">أنت موظف جديد؟ سجّل حسابك الآن</button>
             
             <!-- PWA Installation Helper -->
             <div id="pwaInstallContainer" style="margin-top: 25px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.08); text-align: center;">
-                <h4 style="margin: 0 0 10px 0; color: #a5b4fc; font-size: 0.95rem; font-weight: 700;">تثبيت التطبيق على هاتفك 📱</h4>
+                <h4 style="margin: 0 0 10px 0; color: #a5b4fc; font-size: 0.95rem; font-weight: 700;">تطبيق الموظف</h4>
                 
                 <!-- Install Button (Visible when browser supports and app is not installed) -->
-                <button id="pwaInstallBtn" class="btn-primary" style="background: linear-gradient(135deg, #4f46e5, #4338ca) !important; box-shadow: 0 4px 15px rgba(79, 70, 229, 0.35) !important; margin: 0 auto 12px; height: 42px !important; font-size: 0.9rem !important; width: 85% !important;" onclick="triggerPwaInstall()">
-                    📥 تثبيت التطبيق الآن
+                <button id="pwaInstallBtn" class="btn-primary" onclick="triggerPwaInstall()">
+                    تثبيت التطبيق
                 </button>
                 
-                <!-- Instructions / Hints -->
+                <details class="install-guide"><summary>طريقة التثبيت على أندرويد وآيفون</summary>
                 <div style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; background: rgba(255, 255, 255, 0.02); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.04); text-align: right;">
                     <div style="margin-bottom: 6px; display: flex; align-items: flex-start; gap: 6px;">
                         <span>💡</span>
@@ -664,6 +669,7 @@
                         <span><b>أجهزة الآيفون (iOS):</b> افتح الموقع في متصفح <b>Safari</b>، واضغط على زر المشاركة <span style="font-size:0.9rem;">⎋</span> ثم اختر <b>إضافة إلى الصفحة الرئيسية (Add to Home Screen)</b>.</span>
                     </div>
                 </div>
+                </details>
             </div>
         </div>
 
@@ -797,7 +803,7 @@
                 <div id="faceIdRing" class="faceid-ring scanning"></div>
             </div>
 
-            <div id="statusMessage">جاري تهيئة النظام...</div>
+            <div id="statusMessage" role="status">جاري تهيئة النظام...</div>
 
             <!-- Timer Display -->
             <div id="timerContainer" class="hidden"
@@ -817,39 +823,20 @@
                 </button>
             </div>
 
-            <!-- PWA Install Button inside Dashboard -->
-            <button id="pwaInstallBtnDashboard" class="btn-primary"
-                style="margin-top:10px; background: linear-gradient(135deg, #4f46e5, #4338ca) !important; box-shadow: 0 4px 15px rgba(79, 70, 229, 0.35) !important;" onclick="triggerPwaInstall()">
-                📥 تثبيت التطبيق على الهاتف
+            <h3 class="services-title">خدماتي</h3>
+            <div class="services">
+                <button class="btn-primary"
+                onclick="showMyReports()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3v17h17 M9 15v-4 M14 15V5 M19 15V8"/></svg>تقارير الحضور</button>
+                <button class="btn-primary"
+                onclick="showMyRequests()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14v17H5z M9 3h6v3H9z M9 11h6 M9 15h4"/></svg>متابعة طلباتي</button>
+                <button id="btnLeaveRequest" class="btn-primary" onclick="openLeaveModal()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M9 15l2 2 4-4"/></svg>طلب إجازة</button>
+                <button id="btnAllowanceRequest" class="btn-primary" onclick="openAllowanceModal()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3z M3 9h18 M15 14h3"/></svg>زيادة البدلات</button>
+                <button id="btnUpdateBiometric" class="btn-primary" onclick="openBiometricUpdateModal()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 11a7 7 0 0 1 14 0v4 M8 19q1-3 1-8a3 3 0 0 1 6 0q0 6-2 10 M12 11q0 5-1 8"/></svg>تحديث البصمة</button>
+                <button id="btnRequestSite" class="btn-primary hidden" onclick="openRequestModal()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>تسجيل موقع جديد</button>
+            </div>
+            <button id="pwaInstallBtnDashboard" class="btn-primary" onclick="triggerPwaInstall()">
+                تثبيت التطبيق على الهاتف
             </button>
-
-            <!-- Request Site Button (Hidden by default) -->
-            <button id="btnAllowanceRequest" class="btn-primary"
-                style="margin-top:10px; background: linear-gradient(135deg, #8b5cf6, #7c3aed) !important; box-shadow: 0 4px 15px rgba(139, 92, 246, 0.35) !important;" onclick="openAllowanceModal()">
-                💰 طلب زيادة بدلات
-            </button>
-
-            <button id="btnLeaveRequest" class="btn-primary"
-                style="margin-top:10px; background: linear-gradient(135deg, #f59e0b, #d97706) !important; color:#fff !important; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.35) !important;" onclick="openLeaveModal()">
-                📅 طلب إجازة
-            </button>
-
-            <!-- Update Biometric Button (Always visible) -->
-            <button id="btnUpdateBiometric" class="btn-primary"
-                style="margin-top:10px;" onclick="openBiometricUpdateModal()">
-                🔐 تحديث/تغيير بصمة الإصبع
-            </button>
-
-            <!-- Request Site Button (Hidden by default, shown when outside range) -->
-            <button id="btnRequestSite" class="btn-primary hidden"
-                style="margin-top:10px; background: linear-gradient(135deg, #f59e0b, #d97706) !important; color:#fff !important; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.35) !important;" onclick="openRequestModal()">
-                📍 طلب تسجيل هذا الموقع كفرع عمل
-            </button>
-
-            <button class="btn-primary" style="margin-top:20px;"
-                onclick="showMyReports()">تقارير الحضور الخاصة بي</button>
-            <button class="btn-primary" style="margin-top:10px; background: linear-gradient(135deg, #3b82f6, #1d4ed8) !important; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.35) !important;"
-                onclick="showMyRequests()">📊 متابعة طلباتي</button>
             <button class="btn-primary"
                 style="margin-top:10px; background:transparent !important; border:1px solid rgba(255,255,255,0.2) !important; box-shadow: none !important;"
                 onclick="logout()">تسجيل خروج</button>
@@ -1260,7 +1247,7 @@
             }
         });
     </script>
-    <script src="app.js?v=2.1"></script>
+    <script src="app.js?v=2.6"></script>
 </body>
 
 </html>

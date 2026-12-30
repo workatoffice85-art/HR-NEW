@@ -218,7 +218,7 @@ async function loginHR() {
     const pass = document.getElementById('hrPass').value.trim();
     if (!email || !pass) return;
 
-    const btn = document.querySelector('#hrLoginSection .auth-form button');
+    const btn = document.getElementById('loginSubmit');
     if (btn) btn.innerText = 'جاري التحقق...';
 
     try {
@@ -241,7 +241,7 @@ async function loginHR() {
         document.getElementById('loginError').classList.remove('hidden');
         console.error(e);
     }
-    if (btn) btn.innerText = 'دخول';
+    if (btn) btn.innerText = 'تسجيل الدخول';
 }
 
 function logout() {

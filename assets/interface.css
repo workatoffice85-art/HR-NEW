@@ -1,0 +1,183 @@
+/* Shared Arabic portal theme. Keep visibility under the existing app's control. */
+body:is(.home,.staff,.admin,.approval) {
+  --card-bg: #142332;
+  --card-border: #304253;
+  --text-muted: #b6c6d5;
+  --secondary: #98df89;
+  --primary: #72c85d;
+  --primary-hover: #56ac47;
+  --primary-glow: #72c85d25;
+  --danger: #f36a72;
+  color-scheme: dark;
+  background: radial-gradient(ellipse at 85% 0%, #143831 0%, transparent 47%),
+              radial-gradient(ellipse at 0% 100%, #152c49, transparent 50%), #0b1520;
+  font-family: Tajawal, "Segoe UI", Tahoma, sans-serif;
+}
+.bg-glow, .bg-glow-container {display:none}
+body .glass-card, .admin .top-header, .admin .table-container {
+  background: var(--card-bg) !important;
+  border: 1px solid var(--card-border) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 16px 42px #030b152b !important;
+  backdrop-filter:none !important;
+}
+body .header :is(h1,h2), .admin .top-header h2, .approval h1.page-title {
+  background:none;
+  -webkit-text-fill-color:currentColor;
+  color:#f4f8fc;
+}
+body img[src$="app_icon.png"] {filter:none !important}
+body :is(button,a,input,select,textarea,summary):focus-visible {
+  outline:3px solid #a4e7ff !important;
+  outline-offset:2px;
+}
+body .input-group label {color:#d5e1eb !important}
+body .input-group :is(input,textarea,select) {
+  background:#0c1926 !important;
+  border-color:#3f5265 !important;
+  border-radius:11px !important;
+  font-size:1rem !important;
+  min-width:0;
+}
+body input::placeholder {color:#91a4b7}
+body button {font-family:inherit}
+body button:disabled {cursor:not-allowed !important}
+body .btn-primary.hidden {display:none !important}
+.home .main-selector {max-width:540px;padding:clamp(20px,5vw,44px)}
+.home .header {margin-bottom:30px}
+.home .header img {width:74px !important;height:74px !important;margin:0 !important}
+.home .portals-grid {grid-template-columns:1fr;gap:14px}
+.home .portal-btn {
+  display:grid;
+  grid-template-columns:auto 1fr auto;
+  text-align:right;
+  gap:4px 16px;
+  padding:20px;
+  background:#1a2d3e;
+  border-color:#354859;
+  --accent:#94caff;
+}
+.home .employee-btn {--accent:#a0e88a}
+.home .portal-btn > * {margin:0}
+.home .portal-btn svg {
+  grid-row:1/3;
+  color:var(--accent);
+  background:color-mix(in srgb,currentColor 10%,transparent);
+  filter:none;
+  width:50px;height:50px;padding:12px;border-radius:14px;
+}
+.home .portal-btn small {font-size:.94rem}
+.home .portal-btn::before {content:none}
+.home .portal-btn::after {
+  content:"";grid-column:3;grid-row:1/3;
+  width:9px;height:9px;transform:rotate(45deg);
+  border:solid var(--accent);border-width:0 0 2px 2px;
+}
+.home .portal-btn:hover, .services button:enabled:hover {
+  border-color:var(--accent,#94d887) !important;
+  background:#21374a !important;
+  box-shadow:none;transform:translateY(-2px);
+}
+#hrLoginSection .glass-card, .staff #loginSection {
+  max-width:450px !important;
+  padding:clamp(20px,5vw,34px) !important;
+}
+:is(#loginSection,#hrLoginSection) img {width:60px !important;height:60px !important}
+.password-field {position:relative}
+.password-field input {padding-left:78px !important}
+.password-field button {
+  position:absolute;left:5px;top:50%;transform:translateY(-50%);
+  background:none;border:0;color:var(--secondary);font-weight:700;
+  height:40px;padding:0 10px;cursor:pointer;
+}
+:is(#loginSection,#hrLoginSection,#otpSection) .btn-primary:not(#pwaInstallBtn) {
+  color:#092110 !important;background:#93df79 !important;
+  border-radius:11px !important;box-shadow:none !important;
+}
+:is(#loginSection,#hrLoginSection) .btn-primary:enabled:hover {filter:brightness(1.08)}
+.portal-return,.staff .register-link,.install-guide summary {
+  display:block;text-align:center;font:inherit;color:var(--text-muted);
+  margin:14px auto 0;cursor:pointer;background:none;border:0;text-decoration:none;
+}
+.staff .register-link {color:var(--secondary);font-weight:700}
+.install-guide summary {display:list-item;font-size:.88rem;margin:0 0 8px}
+.portal-return:hover,.install-guide summary:hover {text-decoration:underline}
+#pwaInstallContainer h4 {display:none}
+#loginSection #pwaInstallBtn, #dashboardSection #pwaInstallBtnDashboard {
+  background:none !important;color:#b6d9ff !important;box-shadow:none !important;
+  border:1px solid #405975 !important;width:100% !important;font-size:.95rem !important;
+}
+#pwaInstallBtnDashboard {margin-top:16px}
+.services-title {margin:24px 0 12px;text-align:right;font-size:1.1rem}
+.services {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.services .btn-primary {
+  background:#1d3142 !important;border:1px solid #354b5e !important;
+  box-shadow:none !important;min-height:88px;height:auto !important;
+  font-size:.97rem !important;padding:12px 6px;gap:8px;flex-direction:column;
+}
+.services svg {
+  width:24px;height:24px;fill:none;stroke:#a3e995;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+.services button:nth-child(-n+2) svg {stroke:#a3d7ff}
+#workTimer,.admin td {font-variant-numeric:tabular-nums}
+.staff .modal .glass-card {max-height:90dvh;overflow-y:auto}
+.admin .nav-link {
+  font:inherit;font-size:.94rem;border:0;background:transparent;
+  text-align:right;min-height:42px;margin:0;
+}
+.admin .nav-link:is(.active,:hover) {background:#233f36;color:#acf098}
+.admin .nav-link.active {box-shadow:inset -3px 0 #8ade72;font-weight:700}
+.admin .sidebar .nav-link {width:100%}
+.nav-group {padding:18px 12px 5px;color:#8ba4be;font-size:.82rem;font-weight:700}
+.admin .top-header {flex-wrap:wrap;gap:12px;top:0 !important}
+.admin .top-nav {
+  order:3;flex:1 0 100% !important;margin:0 !important;
+  justify-content:flex-start !important;border-top:1px solid var(--card-border);padding-top:8px;
+}
+.admin .top-nav .nav-link {font-size:.92rem !important;padding:7px 11px !important}
+.admin .tab-content h2 {font-size:clamp(1.25rem,2vw,1.65rem)}
+.admin .filter-bar,#tab-attendance > div:first-child > div {
+  padding:14px;background:#142332;border:1px solid var(--card-border);border-radius:16px;
+}
+.admin #attendanceStats {background:#0c1926 !important;min-height:44px}
+.admin #attendanceStats b {font-size:1.15rem}
+.admin .table-container {border-radius:14px !important}
+.admin th {background:#203448;color:#dae8f6;white-space:nowrap}
+.admin tr:hover td {background-color:#8bc1fa09}
+.admin .tab-content button.btn-primary:not([style*="background"]) {background:#287344}
+.approval .detail-value {overflow-wrap:anywhere}
+.approval .details-box {background:#0c1926;border-color:var(--card-border)}
+.approval .premium-btn {box-shadow:none;border-radius:12px}
+@media(max-width:1050px),(max-height:600px) {
+  .admin .top-header {position:relative !important}
+}
+@media(max-width:768px) {
+  .admin .tab-content h2 {line-height:1.5}
+  .admin #attendanceStats {width:100%;justify-content:center;gap:8px !important}
+  #tab-attendance > div:first-child > div > button {flex:1 1 125px;font-size:.92rem}
+  .admin .table-container {background:transparent !important;border:none !important}
+  .staff .modal .glass-card {max-width:calc(100vw - 24px)}
+}
+@media(max-width:420px) {
+  .home .landing-container {padding:12px}
+  .home .portal-btn {gap:4px 10px;padding:15px 12px}
+  .home .portal-btn span {font-size:1.12rem}
+  .home .portal-btn small {font-size:.82rem}
+}
+@media(prefers-reduced-motion:reduce) {
+  .header,.fade-in,.portal-btn,.btn-primary,.nav-link,.glass-card {animation:none !important;transition:none !important}
+}
+#loginSection #pwaInstallBtn {margin-bottom:14px;height:44px !important}
+.services:has(#btnRequestSite.hidden) #btnUpdateBiometric {grid-column:1/-1;flex-direction:row;min-height:54px}
+#tab-attendance > div:first-child > div > .btn-primary {
+  border:1px solid #41566a;
+  background:#20364a !important;
+  font-size:.94rem;min-height:44px;
+}
+#tab-attendance > div:first-child > div > #btnAddManualAttendance {
+  background:#94df7b !important;color:#0a2518;border-color:transparent;
+}
+#tab-attendance > div:first-child > div > button:hover {filter:brightness(1.15)}
+.admin .table-container button[style*="background:var(--secondary)"],
+.admin .table-container button[style*="background-color: var(--secondary)"] {color:#0c2514}

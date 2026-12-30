@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hr-attendance-cache-v2';
+const CACHE_NAME = 'hr-attendance-cache-v3';
 
 // Static assets to cache immediately on installation
 const CRITICAL_ASSETS = [
@@ -7,6 +7,7 @@ const CRITICAL_ASSETS = [
   '/confirm-action.html',
   '/manifest.json',
   '/assets/global.css',
+  '/assets/interface.css',
   '/assets/logo.png',
   '/assets/app_icon.png',
   '/employee/index.html',

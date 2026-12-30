@@ -363,9 +363,10 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="../assets/interface.css">
 </head>
 
-<body>
+<body class="admin">
 
     <!-- Login Section -->
     <div id="hrLoginSection" class="landing-container fade-in">
@@ -376,15 +377,19 @@
                 <h2 style="margin: 0;">تسجيل دخول الإدارة</h2>
             </div>
             <div class="input-group">
-                <label>البريد الإلكتروني أو رقم الهاتف لمدير الـ HR</label>
-                <input type="text" id="hrIdentifier" placeholder="admin@company.com أو 010xxxxxxxx">
+                <label for="hrIdentifier">البريد الإلكتروني أو رقم الهاتف</label>
+                <input type="text" id="hrIdentifier" autocomplete="username" dir="auto" placeholder="admin@company.com أو 010xxxxxxxx">
             </div>
             <div class="input-group">
-                <label>كلمة المرور</label>
-                <input type="password" id="hrPass" placeholder="******">
+                <label for="hrPass">كلمة المرور</label>
+                <div class="password-field">
+                    <input type="password" id="hrPass" autocomplete="current-password" placeholder="••••••••">
+                    <button type="button" aria-controls="hrPass" onclick="const field = this.previousElementSibling; field.type = field.type === 'password' ? 'text' : 'password'; this.textContent = field.type === 'password' ? 'إظهار' : 'إخفاء'">إظهار</button>
+                </div>
             </div>
-            <button class="btn-primary" onclick="loginHR()">دخول</button>
-            <div id="loginError" class="error-text hidden" style="margin-top:15px; padding:10px; text-align:center;">
+            <button id="loginSubmit" class="btn-primary" onclick="loginHR()">تسجيل الدخول</button>
+            <a class="portal-return" href="../index.html">العودة لاختيار البوابة</a>
+            <div id="loginError" role="alert" class="error-text hidden" style="margin-top:15px; padding:10px; text-align:center;">
             </div>
         </div>
     </div>
@@ -405,7 +410,7 @@
                 </div>
                 <!-- Mobile Notification Bell -->
                 <div id="notificationContainerMobile" style="position:relative;">
-                    <button id="notificationBellMobile" onclick="toggleNotifications('mobile')"
+                    <button aria-label="الإشعارات" id="notificationBellMobile" onclick="toggleNotifications('mobile')"
                         style="background:transparent; border:1px solid var(--card-border); color:#fff; padding:8px; border-radius:10px; cursor:pointer; position:relative; min-width:40px; min-height:40px;">
                         🔔 <span id="notificationBadgeMobile" class="hidden badge-dot"></span>
                     </button>
@@ -417,24 +422,28 @@
                             <strong style="font-size:0.9rem;">الإشعارات</strong>
                             <button
                                 style="background:none; border:none; color:var(--secondary); cursor:pointer; font-size:11px;"
-                                onclick="markAllNotificationsAsRead()">مسح</button>
+                                onclick="markAllNotificationsAsRead()">تحديد الكل كمقروء</button>
                         </div>
                         <div id="notificationListMobile"></div>
                     </div>
                 </div>
             </div>
-            <a class="nav-link active" onclick="showTab('attendance')">مراقبة الحضور اليومي</a>
-            <a class="nav-link" onclick="showTab('reports')">التقارير الشهرية</a>
-            <a class="nav-link" onclick="showTab('employeeDetails')">التقرير التفصيلي لكل موظف</a>
-            <a class="nav-link" onclick="showTab('employees')">إدارة الموظفين</a>
-            <a class="nav-link" onclick="showTab('sites')">إدارة المواقع</a>
-            <a class="nav-link" onclick="showTab('siteRequests')">طلبات تسجيل المواقع 📍</a>
-            <a class="nav-link" onclick="showTab('allowanceRequests')">زيادة البدلات 💰</a>
-            <a class="nav-link" onclick="showTab('leaveRequests')">طلبات الإجازات 📅</a>
-            <a class="nav-link" onclick="showTab('deviceManagement')">إدارة الأجهزة 📱</a>
-            <a class="nav-link" onclick="showTab('officialHolidays')">الإجازات الرسمية 📅</a>
-            <a class="nav-link" onclick="showTab('settings')">الإعدادات ⚙️</a>
-            <a class="nav-link" onclick="logout()" style="color:var(--danger); margin-top:50px;">تسجيل خروج</a>
+            <div class="nav-group">المتابعة والتقارير</div>
+            <button type="button" class="nav-link active" onclick="showTab('attendance')">مراقبة الحضور اليومي</button>
+            <button type="button" class="nav-link" onclick="showTab('reports')">التقارير الشهرية</button>
+            <button type="button" class="nav-link" onclick="showTab('employeeDetails')">التقرير التفصيلي لكل موظف</button>
+            <div class="nav-group">الإدارة</div>
+            <button type="button" class="nav-link" onclick="showTab('employees')">إدارة الموظفين</button>
+            <button type="button" class="nav-link" onclick="showTab('sites')">إدارة المواقع</button>
+            <div class="nav-group">الطلبات</div>
+            <button type="button" class="nav-link" onclick="showTab('siteRequests')">طلبات تسجيل المواقع</button>
+            <button type="button" class="nav-link" onclick="showTab('allowanceRequests')">زيادة البدلات</button>
+            <button type="button" class="nav-link" onclick="showTab('leaveRequests')">طلبات الإجازات</button>
+            <div class="nav-group">النظام</div>
+            <button type="button" class="nav-link" onclick="showTab('deviceManagement')">إدارة الأجهزة</button>
+            <button type="button" class="nav-link" onclick="showTab('officialHolidays')">الإجازات الرسمية</button>
+            <button type="button" class="nav-link" onclick="showTab('settings')">الإعدادات</button>
+            <button type="button" class="nav-link" onclick="logout()" style="color:var(--danger); margin-top:50px;">تسجيل خروج</button>
         </div>
 
         <div class="main-content">
@@ -447,7 +456,7 @@
                     <h2 style="margin:0; font-size:1.3rem; color:var(--secondary); font-family:'Tajawal',sans-serif;">
                         حضور وانصراف - HR</h2>
                     <div id="notificationContainerPC" style="position:relative;">
-                        <button id="notificationBellPC" onclick="toggleNotifications('pc')"
+                        <button aria-label="الإشعارات" id="notificationBellPC" onclick="toggleNotifications('pc')"
                             style="background:rgba(255,255,255,0.05); border:1px solid var(--card-border); color:#fff; padding:10px; border-radius:12px; cursor:pointer; position:relative;">
                             <span style="font-size:1.1rem;">🔔</span>
                             <span id="notificationBadgePC" class="hidden badge-count">0</span>
@@ -470,27 +479,27 @@
                 <!-- Horizontal Navigation (PC Only) -->
                 <nav class="top-nav"
                     style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center; flex:1; margin:0 10px;">
-                    <a class="nav-link active" onclick="showTab('attendance')"
-                        style="padding:6px 8px; font-size:0.8rem;">الحضور</a>
-                    <a class="nav-link" onclick="showTab('reports')"
-                        style="padding:6px 10px; font-size:0.85rem;">التقارير الشهري</a>
-                    <a class="nav-link" onclick="showTab('employeeDetails')"
-                        style="padding:6px 10px; font-size:0.85rem;">التقرير التفصيلي للموظف</a>
-                    <a class="nav-link" onclick="showTab('employees')"
-                        style="padding:6px 10px; font-size:0.85rem;">ادارة الموظفين</a>
-                    <a class="nav-link" onclick="showTab('sites')" style="padding:6px 8px; font-size:0.8rem;">ادارة
-                        المواقع</a>
-                    <a class="nav-link" onclick="showTab('siteRequests')"
-                        style="padding:6px 8px; font-size:0.8rem;">طلبات المواقع</a>
-                    <a class="nav-link" onclick="showTab('allowanceRequests')"
-                        style="padding:6px 10px; font-size:0.85rem;">طلبات البدلات</a>
-                    <a class="nav-link" onclick="showTab('leaveRequests')"
-                        style="padding:6px 10px; font-size:0.85rem;">طلبات الإجازات</a>
-                    <a class="nav-link" onclick="showTab('deviceManagement')"
-                        style="padding:6px 8px; font-size:0.8rem;">ادارة الأجهزة</a>
-                    <a class="nav-link" onclick="showTab('officialHolidays')"
-                        style="padding:6px 8px; font-size:0.8rem;">العطلات الرسمية</a>
-                    <a class="nav-link" onclick="showTab('settings')" style="padding:6px 8px; font-size:0.8rem;">⚙️</a>
+                    <button type="button" class="nav-link active" onclick="showTab('attendance')"
+                        style="padding:6px 8px; font-size:0.8rem;">الحضور</button>
+                    <button type="button" class="nav-link" onclick="showTab('reports')"
+                        style="padding:6px 10px; font-size:0.85rem;">التقارير الشهرية</button>
+                    <button type="button" class="nav-link" onclick="showTab('employeeDetails')"
+                        style="padding:6px 10px; font-size:0.85rem;">التقرير التفصيلي للموظف</button>
+                    <button type="button" class="nav-link" onclick="showTab('employees')"
+                        style="padding:6px 10px; font-size:0.85rem;">ادارة الموظفين</button>
+                    <button type="button" class="nav-link" onclick="showTab('sites')" style="padding:6px 8px; font-size:0.8rem;">ادارة
+                        المواقع</button>
+                    <button type="button" class="nav-link" onclick="showTab('siteRequests')"
+                        style="padding:6px 8px; font-size:0.8rem;">طلبات المواقع</button>
+                    <button type="button" class="nav-link" onclick="showTab('allowanceRequests')"
+                        style="padding:6px 10px; font-size:0.85rem;">طلبات البدلات</button>
+                    <button type="button" class="nav-link" onclick="showTab('leaveRequests')"
+                        style="padding:6px 10px; font-size:0.85rem;">طلبات الإجازات</button>
+                    <button type="button" class="nav-link" onclick="showTab('deviceManagement')"
+                        style="padding:6px 8px; font-size:0.8rem;">ادارة الأجهزة</button>
+                    <button type="button" class="nav-link" onclick="showTab('officialHolidays')"
+                        style="padding:6px 8px; font-size:0.8rem;">العطلات الرسمية</button>
+                    <button type="button" class="nav-link" onclick="showTab('settings')" style="padding:6px 8px; font-size:0.8rem;">الإعدادات</button>
                 </nav>
 
                 <div style="display:flex; align-items:center; gap:12px;">
@@ -521,19 +530,19 @@
                             <span style="color:var(--text-muted);">الغائبين: <b id="statAbsent"
                                     style="color:var(--danger);">0</b></span>
                         </div>
-                        <label>تاريخ اليوم:</label>
+                        <label for="attendanceDateFilter">التاريخ</label>
                         <input type="date" id="attendanceDateFilter"
                             style="padding:8px 10px; border-radius:8px; border:1px solid var(--card-border); background:rgba(0,0,0,0.25); color:#fff; font-size:16px; min-height:42px;"
                             onchange="renderAttendanceTable(allAttendanceData)">
                         <button id="viewToggleBtn" class="btn-primary" style="width:auto; background:var(--danger); padding:10px 14px;"
                             onclick="toggleAttendanceView()">👁️ عرض الغائبين</button>
-                        <button class="btn-primary" style="width:auto; padding:10px 14px;" onclick="refreshData()">تحديث مجمع 🔄</button>
+                        <button class="btn-primary" style="width:auto; padding:10px 14px;" onclick="refreshData()">تحديث البيانات</button>
                         <button class="btn-primary" style="width:auto; background:#4f46e5; padding:10px 14px;"
-                            onclick="sendEmailDashboard()">📧 ملخص البريد</button>
+                            onclick="sendEmailDashboard()">ملخص البريد</button>
                         <button class="btn-primary" style="width:auto; padding:10px 15px; background:#217346;"
-                            onclick="exportAttendanceToExcel()">📥 Excel</button>
+                            onclick="exportAttendanceToExcel()">تصدير Excel</button>
                         <button id="btnAddManualAttendance" class="btn-primary" style="width:auto; background:#10b981; padding:10px 14px;"
-                            onclick="openManualAttendanceModal()">➕ تسجيل حضور يدوي</button>
+                            onclick="openManualAttendanceModal()">تسجيل حضور يدوي</button>
                     </div>
                 </div>
                 <div class="table-container">
@@ -1406,7 +1415,7 @@
             });
         }
     </script>
-    <script src="app.js?v=2.4"></script>
+    <script src="app.js?v=2.6"></script>
 </body>
 
 </html>

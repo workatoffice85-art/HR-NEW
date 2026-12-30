@@ -371,7 +371,7 @@ async function login() {
     const pass = document.getElementById('loginPass').value.trim();
     if (!email || !pass) return alert("أدخل بيانات الدخول");
 
-    document.querySelector('#loginSection button').innerText = 'جاري التحقق...';
+    document.getElementById('loginSubmit').innerText = 'جاري التحقق...';
 
     try {
         const response = await fetch(API_URL, {
@@ -391,7 +391,7 @@ async function login() {
         showError('loginError', 'فشل الاتصال بالخادم: ' + e.message);
         console.error(e);
     }
-    document.querySelector('#loginSection button').innerText = 'دخول';
+    document.getElementById('loginSubmit').innerText = 'تسجيل الدخول';
 }
 
 // 2. Request OTP (Registration)
