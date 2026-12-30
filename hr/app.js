@@ -499,6 +499,21 @@ function calculateOvertimeHours(checkIn, checkOut, regularHours = 8) {
     return 0;
 }
 
+// Helper: Format accumulated after-work overtime hours into 8-hour days + remaining hours
+function formatAfterWorkOvertime(totalHours) {
+    const hours = Math.round((parseFloat(totalHours) || 0) * 100) / 100;
+    if (hours <= 0) return '0 أيام';
+    const days = Math.floor(hours / 8);
+    const remHours = Math.round((hours - days * 8) * 100) / 100;
+    if (days > 0 && remHours > 0) {
+        return `${days} يوم و ${remHours} ساعة`;
+    }
+    if (days > 0) {
+        return `${days} يوم`;
+    }
+    return `${remHours} ساعة`;
+}
+
 function getLocalDateKey(date) {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -1291,11 +1306,11 @@ async function generateEmployeeDetailedReport() {
     const calculatedTotalTransport = Object.values(dailyTotalTransport).reduce((sum, val) => sum + val, 0);
     const remainingAllowances = Math.max(calculatedTotalTransport - paidAllowances, 0);
 
-    const afterWorkOvertimeDates = new Set();
+    let totalAfterWorkHours = 0;
     sortedRecords.forEach(record => {
         const dateKey = record.checkIn ? record.checkIn.slice(0, 10) : '';
-        if (dateKey && record.status !== 'no_checkout' && calculateOvertimeHours(record.checkIn, record.checkOut) > 0) {
-            afterWorkOvertimeDates.add(dateKey);
+        if (dateKey && record.status !== 'no_checkout') {
+            totalAfterWorkHours += calculateOvertimeHours(record.checkIn, record.checkOut);
         }
     });
 
@@ -1304,7 +1319,7 @@ async function generateEmployeeDetailedReport() {
     document.getElementById('employeeDetailLate').innerText = String(lateDates.size);
     document.getElementById('employeeDetailOvertime').innerText = String(overtimeDays);
     const elAfterWorkOt = document.getElementById('employeeDetailAfterWorkOvertime');
-    if (elAfterWorkOt) elAfterWorkOt.innerText = String(afterWorkOvertimeDates.size);
+    if (elAfterWorkOt) elAfterWorkOt.innerText = formatAfterWorkOvertime(totalAfterWorkHours);
     document.getElementById('employeeDetailNoCheckout').innerText = String(noCheckoutDates.size);
     document.getElementById('employeeDetailLeaveRequests').innerText = String(leaveRequestsCount);
     document.getElementById('employeeDetailOvertimePay').innerText = overtimePay.toFixed(2);
@@ -1670,7 +1685,7 @@ async function generateReport() {
                 uniqueDates: new Set(),
                 lateDates: new Set(),
                 overtimeDates: new Set(),
-                afterWorkOvertimeDates: new Set(),
+                afterWorkOvertimeHours: 0,
                 noCheckoutDates: new Set(),
                 transportByDate: {},
                 daysPresent: 0,
@@ -1683,9 +1698,9 @@ async function generateReport() {
 
         const empStats = reportAcc[empId];
 
-        // Track days where employee worked more than 8 hours
-        if (recordDate && record.status !== 'no_checkout' && calculateOvertimeHours(record.checkIn, record.checkOut) > 0) {
-            empStats.afterWorkOvertimeDates.add(recordDate);
+        // Accumulate overtime hours worked beyond 8 regular hours
+        if (recordDate && record.status !== 'no_checkout') {
+            empStats.afterWorkOvertimeHours += calculateOvertimeHours(record.checkIn, record.checkOut);
         }
 
         // Determine if this is an overtime day (weekend/holiday work)
@@ -1796,7 +1811,7 @@ async function generateReport() {
                 <td data-label="أيام الغياب"><span style="color:${absentDays > 0 ? 'var(--danger)' : 'inherit'}">${absentDays > 0 ? absentDays : 0} أيام</span></td>
                 <td data-label="التأخير"><span style="color:${data.lates > 0 ? 'var(--danger)' : 'inherit'}">${data.lates} مرات</span></td>
                 <td data-label="أيام العمل الإضافي"><span style="color:#3b82f6">${data.overtime || 0} أيام</span></td>
-                <td data-label="أيام العمل الإضافي بعد ساعات العمل"><span style="color:#3b82f6; font-weight:bold;">${data.afterWorkOvertimeDates.size} أيام</span></td>
+                <td data-label="أيام العمل الإضافي بعد ساعات العمل" data-after-work-hours="${data.afterWorkOvertimeHours.toFixed(2)}"><span style="color:#3b82f6; font-weight:bold;">${formatAfterWorkOvertime(data.afterWorkOvertimeHours)}</span></td>
                 <td data-label="لم يتم الانصراف"><span style="color:${data.noCheckout > 0 ? '#f59e0b' : 'inherit'}">${data.noCheckout || 0} أيام</span></td>
                 <td data-label="مبلغ العمل الإضافي"><span style="color:#3b82f6">${data.overtimePay.toFixed(2)} ج.م</span></td>
                 <td data-label="بدل الانتقال">${data.totalTransport.toFixed(2)} ج.م</td>
@@ -1863,6 +1878,7 @@ function exportReportToExcel() {
                 'التأخير': cells[4].textContent.trim(),
                 'أيام العمل الإضافي': cells[5].textContent.trim(),
                 'أيام العمل الإضافي بعد ساعات العمل': cells[6].textContent.trim(),
+                _afterWorkHours: parseFloat(cells[6].dataset.afterWorkHours) || 0,
                 'لم يتم الانصراف': cells[7].textContent.trim(),
                 'مبلغ العمل الإضافي': cells[8].textContent.trim(),
                 'بدل الانتقال': cells[9].textContent.trim()
@@ -1881,7 +1897,7 @@ function exportReportToExcel() {
         daysAbsent: 0,
         lates: 0,
         overtime: 0,
-        afterWorkOvertime: 0,
+        afterWorkOvertimeHours: 0,
         noCheckout: 0,
         overtimePay: 0,
         transport: 0
@@ -1892,7 +1908,7 @@ function exportReportToExcel() {
         totals.daysAbsent += parseInt(row['أيام الغياب']) || 0;
         totals.lates += parseInt(row['التأخير']) || 0;
         totals.overtime += parseInt(row['أيام العمل الإضافي']) || 0;
-        totals.afterWorkOvertime += parseInt(row['أيام العمل الإضافي بعد ساعات العمل']) || 0;
+        totals.afterWorkOvertimeHours += row._afterWorkHours || 0;
         totals.noCheckout += parseInt(row['لم يتم الانصراف']) || 0;
         totals.overtimePay += parseFloat(row['مبلغ العمل الإضافي'].replace(/[^0-9.]/g, '')) || 0;
         totals.transport += parseFloat(row['بدل الانتقال'].replace(/[^0-9.]/g, '')) || 0;
@@ -1913,13 +1929,13 @@ function exportReportToExcel() {
             parseInt(row['أيام الغياب']) || 0,
             parseInt(row['التأخير']) || 0,
             parseInt(row['أيام العمل الإضافي']) || 0,
-            parseInt(row['أيام العمل الإضافي بعد ساعات العمل']) || 0,
+            row['أيام العمل الإضافي بعد ساعات العمل'],
             parseInt(row['لم يتم الانصراف']) || 0,
             parseFloat(row['مبلغ العمل الإضافي'].replace(/[^0-9.]/g, '')) || 0,
             parseFloat(row['بدل الانتقال'].replace(/[^0-9.]/g, '')) || 0
         ]),
         [''], // Empty row before totals
-        ['الإجمالي', '', totals.daysPresent, totals.daysAbsent, totals.lates, totals.overtime, totals.afterWorkOvertime, totals.noCheckout, totals.overtimePay, totals.transport]
+        ['الإجمالي', '', totals.daysPresent, totals.daysAbsent, totals.lates, totals.overtime, formatAfterWorkOvertime(totals.afterWorkOvertimeHours), totals.noCheckout, totals.overtimePay, totals.transport]
     ];
 
     const ws = XLSX.utils.aoa_to_sheet(finalData);
@@ -2240,7 +2256,7 @@ function exportEmployeeDetailedToExcel() {
     const absent = document.getElementById('employeeDetailAbsent').textContent;
     const late = document.getElementById('employeeDetailLate').textContent;
     const overtime = document.getElementById('employeeDetailOvertime').textContent;
-    const afterWorkOvertime = document.getElementById('employeeDetailAfterWorkOvertime')?.textContent || '0';
+    const afterWorkOvertime = document.getElementById('employeeDetailAfterWorkOvertime')?.textContent || '0 أيام';
     const overtimePay = document.getElementById('employeeDetailOvertimePay').textContent;
     const transport = document.getElementById('employeeDetailTransport').textContent;
 
@@ -2268,7 +2284,7 @@ function exportEmployeeDetailedToExcel() {
     const finalData = [
         ['التقرير التفصيلي للموظف - نظام HR'],
         [`الموظف: ${employeeName} | الفترة: ${startStr} إلى ${endStr}`],
-        [`أيام الحضور: ${present}  |  أيام الغياب: ${absent}  |  أيام التأخير: ${late}  |  أيام العمل الإضافي بعد ساعات العمل: ${afterWorkOvertime} أيام`, '', '', '', '', '', ''],
+        [`أيام الحضور: ${present}  |  أيام الغياب: ${absent}  |  أيام التأخير: ${late}  |  أيام العمل الإضافي بعد ساعات العمل: ${afterWorkOvertime}`, '', '', '', '', '', ''],
         [`أيام العمل الإضافي: ${overtime}  |  مبلغ العمل الإضافي: ${overtimePay} ج.م  |  إجمالي البدلات: ${transport} ج.م`, '', '', '', '', '', ''],
         [''],
         headers,
@@ -2461,7 +2477,7 @@ function computeEmployeeDetailedExportData(employee, recordsForEmp, leavesForEmp
     const presentDates = new Set();
     const lateDates = new Set();
     const overtimeDates = new Set();
-    const afterWorkOvertimeDates = new Set();
+    let afterWorkOvertimeHours = 0;
     const noCheckoutDates = new Set();
     const attendanceByDate = {};
     const dailyPaidTransport = {};
@@ -2482,8 +2498,8 @@ function computeEmployeeDetailedExportData(employee, recordsForEmp, leavesForEmp
         if (record.status === 'late') lateDates.add(dateKey);
         if (isOvertimeDay) overtimeDates.add(dateKey);
         if (record.status === 'no_checkout') noCheckoutDates.add(dateKey);
-        if (record.status !== 'no_checkout' && calculateOvertimeHours(record.checkIn, record.checkOut) > 0) {
-            afterWorkOvertimeDates.add(dateKey);
+        if (record.status !== 'no_checkout') {
+            afterWorkOvertimeHours += calculateOvertimeHours(record.checkIn, record.checkOut);
         }
 
         const transportValue = getCurrentTransportPrice(record);
@@ -2572,7 +2588,7 @@ function computeEmployeeDetailedExportData(employee, recordsForEmp, leavesForEmp
         daysAbsent,
         lateCount: lateDates.size,
         overtimeDays,
-        afterWorkOvertimeDays: afterWorkOvertimeDates.size,
+        afterWorkOvertimeDays: formatAfterWorkOvertime(afterWorkOvertimeHours),
         noCheckoutCount: noCheckoutDates.size,
         leaveRequestsCount: leavesForEmp.length,
         overtimePay,
@@ -2714,7 +2730,7 @@ async function exportAllEmployeesDetailedToExcel() {
             const empSheetData = [
                 ['التقرير التفصيلي للموظف - نظام HR'],
                 [`الموظف: ${emp.name || 'غير محدد'} (${emp.id}) | الفترة: ${startStr} إلى ${endStr}`],
-                [`أيام الحضور: ${stats.daysPresent}  |  أيام الغياب: ${stats.daysAbsent}  |  أيام التأخير: ${stats.lateCount}  |  إضافي بعد ساعات العمل: ${stats.afterWorkOvertimeDays} أيام`],
+                [`أيام الحضور: ${stats.daysPresent}  |  أيام الغياب: ${stats.daysAbsent}  |  أيام التأخير: ${stats.lateCount}  |  إضافي بعد ساعات العمل: ${stats.afterWorkOvertimeDays}`],
                 [`أيام العمل الإضافي: ${stats.overtimeDays}  |  مبلغ الإضافي: ${stats.overtimePay.toFixed(2)} ج.م  |  إجمالي البدلات: ${stats.totalTransport.toFixed(2)} ج.م  |  المسدد: ${stats.paidAllowances.toFixed(2)} ج.م  |  المتبقي: ${stats.remainingAllowances.toFixed(2)} ج.م`],
                 [''],
                 empHeaders,

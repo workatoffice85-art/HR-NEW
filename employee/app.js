@@ -260,6 +260,21 @@ function calculateOvertimeHours(checkIn, checkOut, regularHours = 8) {
     return 0;
 }
 
+// Helper: Format accumulated after-work overtime hours into 8-hour days + remaining hours
+function formatAfterWorkOvertime(totalHours) {
+    const hours = Math.round((parseFloat(totalHours) || 0) * 100) / 100;
+    if (hours <= 0) return '0 أيام';
+    const days = Math.floor(hours / 8);
+    const remHours = Math.round((hours - days * 8) * 100) / 100;
+    if (days > 0 && remHours > 0) {
+        return `${days} يوم و ${remHours} ساعة`;
+    }
+    if (days > 0) {
+        return `${days} يوم`;
+    }
+    return `${remHours} ساعة`;
+}
+
 // Audio feedback functions
 function playSuccessSound() {
     try {
@@ -2717,15 +2732,14 @@ function renderMyReports(data, monthStr) {
 
     let totalLates = lateDates.size; // Only count one late per unique date
     let totalOvertime = overtimeDates.size; // Only count one overtime per unique date
-    const afterWorkOvertimeDates = new Set();
+    let totalAfterWorkHours = 0;
     const fullReport = [];
 
     // Add Present Records
     presentRecords.forEach(record => {
         const dateKey = record.checkIn ? record.checkIn.slice(0, 10) : null;
-        const isAfterWork = record.status !== 'no_checkout' && calculateOvertimeHours(record.checkIn, record.checkOut) > 0;
-        if (dateKey && isAfterWork) {
-            afterWorkOvertimeDates.add(dateKey);
+        if (dateKey && record.status !== 'no_checkout') {
+            totalAfterWorkHours += calculateOvertimeHours(record.checkIn, record.checkOut);
         }
 
         if (dateKey) {
@@ -2875,7 +2889,7 @@ function renderMyReports(data, monthStr) {
     if (elTotalOvertime) elTotalOvertime.innerText = totalOvertime;
 
     const elTotalAfterWorkOvertimeDays = document.getElementById('empTotalAfterWorkOvertimeDays');
-    if (elTotalAfterWorkOvertimeDays) elTotalAfterWorkOvertimeDays.innerText = afterWorkOvertimeDates.size + " أيام";
+    if (elTotalAfterWorkOvertimeDays) elTotalAfterWorkOvertimeDays.innerText = formatAfterWorkOvertime(totalAfterWorkHours);
 
     const elTotalNoCheckout = document.getElementById('empTotalNoCheckout');
     if (elTotalNoCheckout) elTotalNoCheckout.innerText = totalNoCheckout;
