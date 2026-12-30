@@ -108,6 +108,7 @@ body {
   transition: all 0.3s ease;
   position: relative;
   overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .portal-btn span {
@@ -146,14 +147,14 @@ body {
   background: var(--primary);
   border-color: var(--primary-hover);
   transform: translateY(-5px);
-  box-shadow: 0 10px 25px rgba(79, 70, 229, 0.4);
+  box-shadow: 0 10px 25px rgba(94, 173, 50, 0.38);
 }
 
 .portal-btn.hr-btn:hover {
   background: var(--secondary);
   border-color: var(--secondary-hover);
   transform: translateY(-5px);
-  box-shadow: 0 10px 25px rgba(16, 185, 129, 0.4);
+  box-shadow: 0 10px 25px rgba(41, 180, 23, 0.38);
 }
 
 .portal-btn:hover::before {
@@ -291,23 +292,54 @@ body {
 }
 
 @media (max-width: 768px) {
+  .landing-container {
+    padding: 16px;
+  }
+
+  .glass-card {
+    padding: 24px 18px;
+    border-radius: 20px;
+  }
+
+  .header h1 {
+    font-size: 1.8rem;
+  }
+
+  .input-group input,
+  .input-group select,
+  .input-group textarea {
+    font-size: 16px;
+    min-height: 46px;
+  }
+
+  .btn-primary,
+  .btn-danger {
+    min-height: 46px;
+  }
+
   .mobile-toggle {
     display: block;
     position: fixed;
-    top: 15px;
-    right: 15px;
+    top: 14px;
+    right: 14px;
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .sidebar {
     position: fixed;
     top: 0;
-    right: -260px;
+    right: -280px;
+    width: 265px !important;
+    max-width: 82vw;
+    overflow-y: auto;
     /* Hidden by default */
     height: 100vh;
+    height: 100dvh;
     z-index: 1050;
     transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
     box-shadow: -10px 0 30px rgba(0, 0, 0, 0.5);
-    background: rgba(15, 23, 42, 0.95) !important;
+    background: rgba(15, 23, 42, 0.96) !important;
     backdrop-filter: blur(20px);
   }
 
@@ -316,7 +348,7 @@ body {
   }
 
   .main-content {
-    padding: 70px 15px 20px 15px !important;
+    padding: 72px 14px 24px 14px !important;
   }
 
   .dashboard-layout {
@@ -332,6 +364,7 @@ body {
 
   .kpi-grid {
     grid-template-columns: 1fr 1fr;
+    gap: 12px !important;
   }
 }
 
@@ -405,7 +438,7 @@ body {
     background: var(--card-bg);
     border: 1px solid var(--card-border);
     border-radius: 16px;
-    margin-bottom: 20px;
+    margin-bottom: 16px;
     padding: 10px;
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
   }
@@ -414,15 +447,18 @@ body {
     border: none;
     position: relative;
     padding-right: 48% !important;
-    padding-left: 15px !important;
+    padding-left: 12px !important;
     text-align: left !important;
     min-height: 45px;
     display: flex;
     align-items: center;
     justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
     /* Value on the left */
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     white-space: normal !important;
+    word-break: break-word;
   }
 
   .table-container td:last-child {
@@ -432,7 +468,7 @@ body {
   .table-container td:before {
     content: attr(data-label);
     position: absolute;
-    right: 15px;
+    right: 12px;
     width: 42%;
     white-space: normal;
     word-break: break-word;
@@ -440,6 +476,15 @@ body {
     font-weight: bold;
     color: var(--secondary);
     text-align: right;
+  }
+
+  .table-container td[data-label="الإجراءات"] {
+    justify-content: flex-start !important;
+  }
+
+  .table-container td[data-label="الإجراءات"] button {
+    min-height: 36px;
+    padding: 6px 12px !important;
   }
 }
 

@@ -7,14 +7,19 @@
     <title>لوحة تحكم الموارد البشرية | HR Dashboard</title>
     <!-- PWA Settings -->
     <link rel="manifest" href="../manifest.json">
+    <link rel="icon" type="image/png" href="../assets/app_icon.png">
     <meta name="theme-color" content="#5EAD32">
     <!-- Fonts & Scripts -->
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/global.css?v=1.2">
+    <link rel="stylesheet" href="../assets/global.css?v=1.3">
     <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.min.js"></script>
     <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+
         /* Sidebar Styles (HR-specific) */
         .sidebar {
             width: 250px;
@@ -35,16 +40,17 @@
             padding: 12px 15px;
             color: var(--text-muted);
             text-decoration: none;
-            border-radius: 8px;
-            margin-bottom: 10px;
-            transition: all 0.3s;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            transition: all 0.25s ease;
             cursor: pointer;
         }
 
         .nav-link:hover,
         .nav-link.active {
-            background: rgba(79, 70, 229, 0.2);
-            color: var(--primary);
+            background: rgba(94, 173, 50, 0.18);
+            color: #8ce65e;
+            font-weight: 700;
         }
 
         /* Table Styles */
@@ -73,7 +79,7 @@
             background: rgba(255, 255, 255, 0.05);
             border: 1px solid var(--card-border);
             color: var(--text-muted);
-            padding: 6px 14px;
+            padding: 8px 14px;
             border-radius: 8px;
             cursor: pointer;
             font-size: 0.85rem;
@@ -101,20 +107,25 @@
             width: 100%;
             height: 100%;
             background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(6px);
             display: flex;
             align-items: center;
             justify-content: center;
-            z-index: 1000;
+            padding: 16px;
+            overflow-y: auto;
+            z-index: 1200;
         }
 
         .modal-content {
             background: #1e293b;
-            padding: 30px;
-            border-radius: 16px;
-            width: 90%;
+            padding: 28px;
+            border-radius: 18px;
+            border: 1px solid var(--card-border);
+            width: 100%;
             max-width: 500px;
-            max-height: 90vh;
+            max-height: 90dvh;
             overflow-y: auto;
+            margin: auto;
         }
 
         /* Responsive Utilities */
@@ -184,6 +195,8 @@
             padding: 30px;
             overflow-y: auto;
             position: relative;
+            width: 100%;
+            max-width: 100%;
         }
 
         /* Camera Box */
@@ -216,7 +229,7 @@
         /* Filter Bar */
         .filter-bar {
             display: flex;
-            gap: 15px;
+            gap: 12px;
             margin-bottom: 20px;
             align-items: center;
             flex-wrap: wrap;
@@ -224,10 +237,10 @@
 
         .filter-bar input,
         .filter-bar select {
-            padding: 8px;
-            border-radius: 6px;
+            padding: 10px 12px;
+            border-radius: 8px;
             border: 1px solid var(--card-border);
-            background: rgba(0, 0, 0, 0.2);
+            background: rgba(0, 0, 0, 0.25);
             color: #fff;
             font-family: inherit;
         }
@@ -271,6 +284,7 @@
             color: var(--primary);
             font-size: 2rem;
             font-weight: bold;
+            word-break: break-word;
         }
 
         .charts-grid {
@@ -291,14 +305,67 @@
             .charts-grid {
                 grid-template-columns: 1fr;
             }
+
+            .tab-content h2 {
+                font-size: 1.3rem;
+                margin-bottom: 10px;
+            }
+
+            .filter-bar {
+                background: rgba(22, 28, 45, 0.55);
+                border: 1px solid var(--card-border);
+                border-radius: 14px;
+                padding: 14px;
+                gap: 10px;
+            }
+
+            .filter-bar label {
+                width: 100%;
+                font-size: 0.9rem;
+                color: var(--text-muted);
+                margin-bottom: -4px;
+            }
+
+            .filter-bar input,
+            .filter-bar select {
+                width: 100% !important;
+                min-width: 0 !important;
+                font-size: 16px !important;
+                min-height: 44px;
+            }
+
+            .filter-bar .btn-primary {
+                flex: 1 1 calc(50% - 6px);
+                min-width: 140px;
+                font-size: 0.9rem;
+                padding: 10px 12px !important;
+            }
+
+            .kpi-card {
+                padding: 14px 10px;
+            }
+
+            .kpi-card h3 {
+                font-size: 0.85rem;
+                line-height: 1.35;
+            }
+
+            .kpi-value {
+                font-size: 1.4rem;
+            }
+
+            .modal-content {
+                padding: 20px 16px;
+            }
+
+            .settings-grid {
+                grid-template-columns: 1fr !important;
+            }
         }
     </style>
 </head>
 
 <body>
-
-    <button class="mobile-toggle" id="mobileToggle" onclick="toggleSidebar()">☰</button>
-    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
 
     <!-- Login Section -->
     <div id="hrLoginSection" class="landing-container fade-in">
@@ -324,6 +391,9 @@
 
     <!-- Dashboard Layout -->
     <div id="dashboardSection" class="dashboard-layout hidden fade-in">
+        <button class="mobile-toggle" id="mobileToggle" onclick="toggleSidebar()" aria-label="فتح القائمة">☰</button>
+        <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
         <!-- Sidebar (Mobile Only) -->
         <div class="sidebar mobile-only">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
@@ -336,12 +406,12 @@
                 <!-- Mobile Notification Bell -->
                 <div id="notificationContainerMobile" style="position:relative;">
                     <button id="notificationBellMobile" onclick="toggleNotifications('mobile')"
-                        style="background:transparent; border:1px solid var(--card-border); color:#fff; padding:8px; border-radius:10px; cursor:pointer; position:relative;">
+                        style="background:transparent; border:1px solid var(--card-border); color:#fff; padding:8px; border-radius:10px; cursor:pointer; position:relative; min-width:40px; min-height:40px;">
                         🔔 <span id="notificationBadgeMobile" class="hidden badge-dot"></span>
                     </button>
                     <!-- Mobile Dropdown -->
                     <div id="notificationDropdownMobile" class="hidden"
-                        style="position:absolute; top:100%; left:0; margin-top:10px; width:280px; max-height:350px; overflow-y:auto; background:#1e293b; border:1px solid var(--card-border); border-radius:12px; z-index:1100; box-shadow:0 15px 40px rgba(0,0,0,0.6);">
+                        style="position:absolute; top:100%; left:0; margin-top:10px; width:235px; max-width:calc(100vw - 32px); max-height:350px; overflow-y:auto; background:#1e293b; border:1px solid var(--card-border); border-radius:12px; z-index:1100; box-shadow:0 15px 40px rgba(0,0,0,0.6);">
                         <div
                             style="padding:10px 15px; border-bottom:1px solid var(--card-border); display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.02);">
                             <strong style="font-size:0.9rem;">الإشعارات</strong>
@@ -440,11 +510,11 @@
 
             <!-- Attendance Tab -->
             <div id="tab-attendance" class="tab-content">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
                     <h2>سجلات العمليات الشاملة</h2>
-                    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; width:100%;">
                         <div id="attendanceStats"
-                            style="display:flex; gap:15px; align-items:center; background:rgba(30,41,59,0.8); padding:8px 15px; border-radius:8px; border:1px solid var(--card-border);">
+                            style="display:flex; gap:15px; align-items:center; background:rgba(30,41,59,0.8); padding:8px 15px; border-radius:8px; border:1px solid var(--card-border); flex-wrap:wrap;">
                             <span style="color:var(--text-muted);">الحاضرين: <b id="statPresent"
                                     style="color:var(--secondary);">0</b></span>
                             <span style="color:var(--card-border);">|</span>
@@ -453,15 +523,16 @@
                         </div>
                         <label>تاريخ اليوم:</label>
                         <input type="date" id="attendanceDateFilter"
+                            style="padding:8px 10px; border-radius:8px; border:1px solid var(--card-border); background:rgba(0,0,0,0.25); color:#fff; font-size:16px; min-height:42px;"
                             onchange="renderAttendanceTable(allAttendanceData)">
-                        <button id="viewToggleBtn" class="btn-primary" style="width:auto; background:var(--danger);"
+                        <button id="viewToggleBtn" class="btn-primary" style="width:auto; background:var(--danger); padding:10px 14px;"
                             onclick="toggleAttendanceView()">👁️ عرض الغائبين</button>
-                        <button class="btn-primary" style="width:auto;" onclick="refreshData()">تحديث مجمع 🔄</button>
-                        <button class="btn-primary" style="width:auto; background:#4f46e5;"
+                        <button class="btn-primary" style="width:auto; padding:10px 14px;" onclick="refreshData()">تحديث مجمع 🔄</button>
+                        <button class="btn-primary" style="width:auto; background:#4f46e5; padding:10px 14px;"
                             onclick="sendEmailDashboard()">📧 ملخص البريد</button>
-                        <button class="btn-primary" style="width:auto; padding:8px 15px; background:#217346;"
+                        <button class="btn-primary" style="width:auto; padding:10px 15px; background:#217346;"
                             onclick="exportAttendanceToExcel()">📥 Excel</button>
-                        <button id="btnAddManualAttendance" class="btn-primary" style="width:auto; background:#10b981;"
+                        <button id="btnAddManualAttendance" class="btn-primary" style="width:auto; background:#10b981; padding:10px 14px;"
                             onclick="openManualAttendanceModal()">➕ تسجيل حضور يدوي</button>
                     </div>
                 </div>
@@ -688,7 +759,7 @@
                         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; flex:1;">
                             <input type="text" id="employeeSearchInput"
                                 placeholder="🔍 بحث بالاسم أو البريد أو الهاتف..." oninput="filterEmployeesList()"
-                                style="min-width: 240px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--card-border); background: rgba(0,0,0,0.2); color: inherit;">
+                                style="flex: 1 1 220px; width: 100%; min-width: 0; font-size: 16px; min-height: 44px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--card-border); background: rgba(0,0,0,0.2); color: inherit;">
 
                             <div style="display:flex; gap:6px; flex-wrap:wrap;">
                                 <button type="button" class="btn-filter active" id="btnFilterAll"
@@ -751,9 +822,9 @@
 
             <!-- Sites Tab -->
             <div id="tab-sites" class="tab-content hidden">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
                     <h2>مواقع العمل</h2>
-                    <div style="display:flex; gap:10px;">
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
                         <button class="btn-primary" style="width:auto; padding:8px 15px;" onclick="refreshData()">تحديث
                             مجمع 🔄</button>
                         <button id="btnAddSite" class="btn-primary" style="width:auto; background:var(--secondary);"
@@ -779,9 +850,9 @@
 
             <!-- Site Requests Tab -->
             <div id="tab-siteRequests" class="tab-content hidden">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
                     <h2>طلبات تسجيل المواقع الجديدة</h2>
-                    <div style="display:flex; gap:10px;">
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
                         <button class="btn-primary" style="width:auto; padding:8px 15px; background:var(--danger);"
                             onclick="clearProcessedRequests()">مسح الطلبات المنتهية 🗑️</button>
                         <button class="btn-primary" style="width:auto; padding:8px 15px;" onclick="refreshData()">تحديث
@@ -810,9 +881,9 @@
 
             <!-- Allowance Requests Tab -->
             <div id="tab-allowanceRequests" class="tab-content hidden">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
                     <h2>طلبات زيادة البدلات 💰</h2>
-                    <div style="display:flex; gap:10px;">
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
                         <button class="btn-primary" style="width:auto; padding:8px 15px; background:var(--danger);"
                             onclick="clearProcessedAllowances()">مسح الطلبات المنتهية 🗑️</button>
                         <button class="btn-primary" style="width:auto; padding:8px 15px;" onclick="refreshData()">تحديث
@@ -840,9 +911,9 @@
 
             <!-- Leave Requests Tab -->
             <div id="tab-leaveRequests" class="tab-content hidden">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
                     <h2>طلبات الإجازات 📅</h2>
-                    <div style="display:flex; gap:10px;">
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
                         <button class="btn-primary" style="width:auto; padding:8px 15px; background:var(--danger);"
                             onclick="clearProcessedLeaveRequests()">مسح الطلبات المنتهية 🗑️</button>
                         <button class="btn-primary" style="width:auto; padding:8px 15px;" onclick="refreshData()">تحديث
@@ -868,9 +939,9 @@
 
             <!-- Official Holidays Tab -->
             <div id="tab-officialHolidays" class="tab-content hidden">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
                     <h2>الإجازات الرسمية 📅</h2>
-                    <div style="display:flex; gap:10px;">
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
                         <button class="btn-primary" style="width:auto; padding:8px 15px;" onclick="refreshData()">تحديث
                             🔄</button>
                     </div>
@@ -915,11 +986,11 @@
 
                 <!-- Device Change Requests Section -->
                 <div class="glass-card" style="padding:20px; margin-bottom:20px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
                         <h3 style="color:var(--secondary); margin:0;">طلبات تغيير الجهاز</h3>
-                        <div style="display:flex; gap:10px;">
+                        <div style="display:flex; gap:10px; flex-wrap:wrap; width:100%;">
                             <select id="deviceRequestFilter" onchange="fetchDeviceChangeRequests()"
-                                style="padding:8px; border-radius:6px; background:rgba(0,0,0,0.2); color:#fff; border:1px solid var(--card-border);">
+                                style="padding:8px 12px; border-radius:8px; background:rgba(0,0,0,0.2); color:#fff; border:1px solid var(--card-border); font-size:16px; min-height:42px; flex:1 1 140px;">
                                 <option value="">الكل</option>
                                 <option value="pending">قيد الانتظار</option>
                                 <option value="approved">مقبول</option>
@@ -927,7 +998,7 @@
                             </select>
                             <button class="btn-primary" style="width:auto; padding:8px 15px;"
                                 onclick="fetchDeviceChangeRequests()">تحديث 🔄</button>
-                            <button class="btn-danger" style="width:auto; padding:8px 15px; font-size:0.8rem;"
+                            <button class="btn-danger" style="width:auto; padding:8px 15px; font-size:0.85rem;"
                                 onclick="clearProcessedDeviceRequests()">🗑️ مسح المنتهية</button>
                         </div>
                     </div>
@@ -956,7 +1027,7 @@
 
                 <!-- Registered Devices Section -->
                 <div class="glass-card" style="padding:20px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
                         <h3 style="color:var(--secondary); margin:0;">الأجهزة المسجلة</h3>
                         <button class="btn-primary" style="width:auto; padding:8px 15px;"
                             onclick="fetchAllDevices()">تحديث 🔄</button>
@@ -1249,12 +1320,12 @@
                 <small style="color:var(--text-muted); font-size:0.8rem;">سوف نحاول استخراج الإحداثيات من هذا الرابط
                     تلقائياً.</small>
             </div>
-            <div style="display:flex; gap:10px;">
-                <div class="input-group" style="flex:1;">
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <div class="input-group" style="flex:1; min-width:140px;">
                     <label>خط العرض (Lat)</label>
                     <input type="text" id="siteLat" placeholder="تلقائي عبر الرابط">
                 </div>
-                <div class="input-group" style="flex:1;">
+                <div class="input-group" style="flex:1; min-width:140px;">
                     <label>خط الطول (Lng)</label>
                     <input type="text" id="siteLng" placeholder="تلقائي عبر الرابط">
                 </div>
@@ -1308,12 +1379,12 @@
                 <label>التاريخ *</label>
                 <input type="date" id="manualDate" required>
             </div>
-            <div style="display:flex; gap:10px;">
-                <div class="input-group" style="flex:1;">
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <div class="input-group" style="flex:1; min-width:140px;">
                     <label>وقت الحضور *</label>
                     <input type="time" id="manualCheckIn" required>
                 </div>
-                <div class="input-group" style="flex:1;">
+                <div class="input-group" style="flex:1; min-width:140px;">
                     <label>وقت الانصراف (اختياري)</label>
                     <input type="time" id="manualCheckOut">
                 </div>

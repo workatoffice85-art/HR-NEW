@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>تأكيد الإجراء | نظام الموارد البشرية</title>
+    <link rel="icon" type="image/png" href="./assets/app_icon.png">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,18 +17,24 @@
             --action-hover: var(--primary-hover);
         }
 
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+
         body {
             position: relative;
             background: 
                 url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.015'/%3E%3C/svg%3E"),
                 #090d16;
             min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 20px;
+            padding: 16px;
             margin: 0;
-            overflow: hidden;
+            overflow-x: hidden;
+            overflow-y: auto;
             font-family: 'Tajawal', sans-serif;
         }
 
@@ -436,6 +443,45 @@
         .countdown-num {
             color: var(--action-color);
             font-weight: 700;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+            .glass-card {
+                padding: 24px 16px;
+                border-radius: 22px;
+            }
+            .icon-badge {
+                width: 68px;
+                height: 68px;
+                margin-bottom: 18px;
+            }
+            h1.page-title {
+                font-size: 20px;
+            }
+            p.page-subtitle {
+                font-size: 14px;
+                margin-bottom: 20px;
+            }
+            .details-box {
+                padding: 16px;
+                border-radius: 16px;
+                margin-bottom: 20px;
+            }
+            .detail-row {
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+            .detail-value {
+                padding-right: 0;
+                word-break: break-word;
+            }
+            .premium-btn {
+                padding: 15px 20px;
+                font-size: 16px;
+            }
         }
     </style>
 </head>
