@@ -2475,30 +2475,40 @@ function showMyReports() {
     fetchMyReports();
 }
 
+let reportRequest = 0;
+
 async function fetchMyReports() {
+    const request = ++reportRequest;
+    const status = document.getElementById('reportStatus');
+    function displayReport(message, visible) {
+        status.textContent = message;
+        document.getElementById('reportSummary').classList.toggle('hidden', !visible);
+        document.getElementById('reportDetails').classList.toggle('hidden', !visible);
+    }
     const monthVal = document.getElementById('empReportMonth').value;
-    if (!monthVal) return;
+    if (!monthVal) return displayReport('اختر شهرًا لعرض التقرير', false);
+    displayReport('جارٍ تحميل تقرير الحضور…', false);
+    const employeeId = currentUser.id;
 
     const cacheKeyReports = `my_reports_${currentUser.id}_${monthVal}`;
     const cachedReports = AppCache.get(cacheKeyReports);
 
     let hasCache = false;
-    if (cachedReports) {
-        allLeaveRequests = cachedReports.leaveRequests || [];
-        allAllowanceRequests = cachedReports.allowanceRequests || [];
-        approvedAllowanceExtraMap = null;
-        currentUser = {
-            ...currentUser,
-            salary: cachedReports.salary,
-            siteAllowances: cachedReports.siteAllowances || []
-        };
-        renderMyReports(cachedReports.attendanceData, monthVal);
-        hasCache = true;
-    } else {
-        document.getElementById('loader').classList.remove('hidden');
-    }
-
     try {
+        if (cachedReports) {
+            allLeaveRequests = cachedReports.leaveRequests || [];
+            allAllowanceRequests = cachedReports.allowanceRequests || [];
+            approvedAllowanceExtraMap = null;
+            currentUser = {
+                ...currentUser,
+                salary: cachedReports.salary,
+                siteAllowances: cachedReports.siteAllowances || []
+            };
+            renderMyReports(cachedReports.attendanceData, monthVal);
+            hasCache = true;
+            displayReport('جارٍ تحديث التقرير المحفوظ…', true);
+        }
+
         // Fetch attendance, employee data, and leave requests in parallel
         const [attRes, empRes, leaveRes, allowRes] = await Promise.all([
             fetch(`${API_URL}?action=getAttendance&employeeId=${currentUser.id}`),
@@ -2511,35 +2521,42 @@ async function fetchMyReports() {
         const leaveResult = await leaveRes.json();
         const allowResult = await allowRes.json();
 
-        if (attResult.success) {
-            allLeaveRequests = leaveResult.success ? (leaveResult.data || []) : [];
-            allAllowanceRequests = allowResult && allowResult.success ? (allowResult.data || []) : [];
-            approvedAllowanceExtraMap = null;
-            // Update currentUser with fresh data including salary and siteAllowances
-            if (empResult.success && empResult.data) {
-                const empData = empResult.data.find(e => String(e.id) === String(currentUser.id));
-                if (empData) {
-                    currentUser = {
-                        ...currentUser,
-                        salary: empData.salary,
-                        siteAllowances: empData.siteAllowances || []
-                    };
-                }
+        if (request !== reportRequest || currentUser?.id !== employeeId) return;
+        if (!attResult.success) throw new Error('Attendance unavailable');
+        allLeaveRequests = leaveResult.success ? (leaveResult.data || []) : [];
+        allAllowanceRequests = allowResult && allowResult.success ? (allowResult.data || []) : [];
+        approvedAllowanceExtraMap = null;
+        // Update currentUser with fresh data including salary and siteAllowances
+        if (empResult.success && empResult.data) {
+            const empData = empResult.data.find(e => String(e.id) === String(currentUser.id));
+            if (empData) {
+                currentUser = {
+                    ...currentUser,
+                    salary: empData.salary,
+                    siteAllowances: empData.siteAllowances || []
+                };
             }
-
-            // Save to Cache
-            AppCache.set(cacheKeyReports, {
-                attendanceData: attResult.data,
-                leaveRequests: allLeaveRequests,
-                allowanceRequests: allAllowanceRequests,
-                salary: currentUser.salary,
-                siteAllowances: currentUser.siteAllowances || []
-            });
-
-            renderMyReports(attResult.data, monthVal);
         }
-    } catch (e) { console.error('خطأ في جلب التقارير', e); }
-    document.getElementById('loader').classList.add('hidden');
+
+        // Save to Cache
+        AppCache.set(cacheKeyReports, {
+            attendanceData: attResult.data,
+            leaveRequests: allLeaveRequests,
+            allowanceRequests: allAllowanceRequests,
+            salary: currentUser.salary,
+            siteAllowances: currentUser.siteAllowances || []
+        });
+
+        renderMyReports(attResult.data, monthVal);
+
+        displayReport(document.getElementById('myReportsTableBody').rows.length
+            ? '' : 'لا توجد سجلات لهذا الشهر', true);
+    } catch (e) {
+        if (request !== reportRequest || currentUser?.id !== employeeId) return;
+        console.error('خطأ في جلب التقارير', e);
+        displayReport(hasCache ? 'تعذّر التحديث. المعروض آخر تقرير محفوظ.' :
+            'تعذّر تحميل التقرير. تحقّق من الاتصال وأعد المحاولة.', hasCache);
+    }
 }
 
 function getWorkingDaysPassed(year, month) {

@@ -1028,7 +1028,8 @@
                     onclick="showSection('dashboardSection')">عودة للرئيسية</button>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;">
+            <p id="reportStatus" role="status" style="text-align:center;color:var(--text-muted);line-height:1.6"></p>
+            <div id="reportSummary" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;">
                 <div style="background: rgba(30, 41, 59, 0.8); padding: 15px; border-radius: 8px; text-align: center;">
                     <h4 style="margin:0; color:var(--text-muted)">أيام الحضور</h4>
                     <h2 style="margin:5px 0; color:var(--secondary)" id="empTotalPresent">0</h2>
@@ -1049,7 +1050,7 @@
                     <h4 style="margin:0; color:#818cf8">أيام العمل الإضافي بعد ساعات العمل</h4>
                     <h2 style="margin:5px 0; color:#fff" id="empTotalAfterWorkOvertimeDays">0</h2>
                 </div>
-                <div style="background: rgba(245, 158, 11, 0.2); padding: 15px; border-radius: 8px; text-align: center; border:1px solid #f59e0b; grid-column: span 2;">
+                <div style="background: rgba(245, 158, 11, 0.2); padding: 15px; border-radius: 8px; text-align: center; border:1px solid #f59e0b;">
                     <h4 style="margin:0; color:#f59e0b">لم يتم الانصراف</h4>
                     <h2 style="margin:5px 0; color:#fff" id="empTotalNoCheckout">0</h2>
                 </div>
@@ -1067,7 +1068,7 @@
                 </div>
             </div>
 
-            <div style="max-height: 380px; overflow-y: auto; margin-top: 15px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.05);">
+            <div id="reportDetails" style="max-height: 380px; overflow-y: auto; margin-top: 15px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.05);">
                 <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 0.85rem; direction: rtl;">
                     <thead>
                         <tr style="border-bottom: 2px solid var(--card-border); background: rgba(0,0,0,0.3);">
@@ -1247,7 +1248,7 @@
             }
         });
     </script>
-    <script src="app.js?v=2.6"></script>
+    <script src="app.js?v=2.7"></script>
 </body>
 
 </html>
