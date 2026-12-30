@@ -1,5 +1,5 @@
 /* Shared Arabic portal theme. Keep visibility under the existing app's control. */
-body:is(.home,.staff,.admin,.approval) {
+body.home, body.staff, body.admin, body.approval {
   --card-bg: #142332;
   --card-border: #304253;
   --text-muted: #b6c6d5;
@@ -62,6 +62,7 @@ body .btn-primary.hidden {display:none !important}
 .home .portal-btn svg {
   grid-row:1/3;
   color:var(--accent);
+  background:#243c48;
   background:color-mix(in srgb,currentColor 10%,transparent);
   filter:none;
   width:50px;height:50px;padding:12px;border-radius:14px;
@@ -121,7 +122,7 @@ body .btn-primary.hidden {display:none !important}
 }
 .services button:nth-child(-n+2) svg {stroke:#a3d7ff}
 #workTimer,.admin td {font-variant-numeric:tabular-nums}
-.staff .modal .glass-card {max-height:90dvh;overflow-y:auto}
+.staff .modal .glass-card {max-height:90vh;max-height:90dvh;overflow-y:auto}
 .admin .nav-link {
   font:inherit;font-size:.94rem;border:0;background:transparent;
   text-align:right;min-height:42px;margin:0;
@@ -181,3 +182,21 @@ body .btn-primary.hidden {display:none !important}
 #tab-attendance > div:first-child > div > button:hover {filter:brightness(1.15)}
 .admin .table-container button[style*="background:var(--secondary)"],
 .admin .table-container button[style*="background-color: var(--secondary)"] {color:#0c2514}
+
+/* Avoid repeated blur and shadow painting on small screens. */
+@media (max-width: 768px), (prefers-reduced-motion: reduce) {
+  body.home, body.staff, body.admin, body.approval {background:#0b1824}
+  body .glass-card, .admin .sidebar, .admin .sidebar-overlay,
+  #myReportsSection > #reportSummary > div, .staff .modal {
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+    box-shadow:none !important;
+  }
+  .header, .fade-in, .staff .check-in-btn:not(:disabled),
+  .staff .check-out-btn:not(:disabled) {
+    animation:none !important;
+    box-shadow:none !important;
+  }
+  .staff .services button, .admin .nav-link, .portal-btn {transition:none !important}
+  .staff .services svg {flex-shrink:0}
+}

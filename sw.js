@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hr-attendance-cache-v3';
+const CACHE_NAME = 'hr-attendance-cache-v5';
 
 // Static assets to cache immediately on installation
 const CRITICAL_ASSETS = [
@@ -7,43 +7,23 @@ const CRITICAL_ASSETS = [
   '/confirm-action.html',
   '/manifest.json',
   '/assets/global.css',
+  '/assets/global.css?v=1.3',
   '/assets/interface.css',
-  '/assets/logo.png',
+  '/assets/libraries.js',
   '/assets/app_icon.png',
   '/employee/index.html',
-  '/employee/app.js',
-  '/employee/biometric-manager.js',
+  '/employee/app.js?v=3.0',
+  '/employee/biometric-manager.js?v=3.0',
   '/hr/index.html',
-  '/hr/app.js'
+  '/hr/app.js?v=3.0'
 ];
 
-// Local faceapi model assets to pre-cache to make face detection instant
-const MODEL_ASSETS = [
-  '/models/face_landmark_68_model-shard1',
-  '/models/face_landmark_68_model-weights_manifest.json',
-  '/models/face_recognition_model-shard1',
-  '/models/face_recognition_model-shard2',
-  '/models/face_recognition_model-weights_manifest.json',
-  '/models/ssd_mobilenetv1_model-shard1',
-  '/models/ssd_mobilenetv1_model-shard2',
-  '/models/ssd_mobilenetv1_model-weights_manifest.json'
-];
-
-// Install Event - Pre-cache critical files and models
+// Face models use the cache-first fetch handler only when the camera is needed.
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      console.log('[Service Worker] Pre-caching critical assets & models');
-      // We run cache.addAll on critical assets and models separately
-      // to ensure failure in one doesn't block the other
-      const cacheCritical = cache.addAll(CRITICAL_ASSETS)
-        .catch(err => console.error('[Service Worker] Failed to cache critical assets:', err));
-
-      const cacheModels = cache.addAll(MODEL_ASSETS)
-        .catch(err => console.error('[Service Worker] Failed to cache model assets:', err));
-
-      return Promise.all([cacheCritical, cacheModels]);
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(CRITICAL_ASSETS))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -53,7 +33,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
+          if (cacheName.startsWith('hr-attendance-cache-') && cacheName !== CACHE_NAME) {
             console.log('[Service Worker] Deleting old cache:', cacheName);
             return caches.delete(cacheName);
           }

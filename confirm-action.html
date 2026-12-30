@@ -8,7 +8,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="./assets/global.css">
     <style>
         :root {
@@ -1008,25 +1008,7 @@
             document.getElementById('requestTypeLabel').textContent = details.title || 'طلب معلق';
             document.getElementById('requestDetailsText').textContent = details.details || 'لا تتوفر تفاصيل إضافية للطلب';
             
-            // Set dynamic icon
-            const type = token ? JSON.parse(atob(token.split('.')[0] || '')).payload : null;
-            let typeKey = 'leave';
-            if (token) {
-                try {
-                    const decodedToken = JSON.parse(Buffer.from(token, 'base64url').toString('utf8'));
-                    const parsedPayload = JSON.parse(decodedToken.payload);
-                    typeKey = parsedPayload.requestType || 'leave';
-                } catch(e) {
-                    // Fallback to extraction from token obj
-                    try {
-                        const tokenStr = atob(token);
-                        const data = JSON.parse(tokenStr);
-                        const payload = JSON.parse(data.payload);
-                        typeKey = payload.requestType || 'leave';
-                    } catch(ex) {}
-                }
-            }
-            
+            const typeKey = details.requestType;
             const requestIconBadge = document.getElementById('requestIconBadge');
             requestIconBadge.innerHTML = svgIcons[typeKey] || svgIcons['leave'];
 

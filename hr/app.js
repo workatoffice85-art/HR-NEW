@@ -183,8 +183,8 @@ let isInitialDataLoaded = false;
 document.addEventListener('DOMContentLoaded', () => {
     // Set default dates
     const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
-    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+    const todayStr = getLocalDateKey(now);
+    const firstDayOfMonth = todayStr.slice(0, 7) + '-01';
 
     document.getElementById('attendanceDateFilter').value = todayStr;
     document.getElementById('reportStartDate').value = firstDayOfMonth;
@@ -195,10 +195,18 @@ document.addEventListener('DOMContentLoaded', () => {
     checkSession();
 });
 
+function readSession() {
+    try {
+        const session = JSON.parse(localStorage.getItem('hrSession'));
+        return session && typeof session === 'object' && !Array.isArray(session) ? session : null;
+    } catch (error) {
+        return null;
+    }
+}
+
 function checkSession() {
-    const userJson = localStorage.getItem('hrSession');
-    if (userJson) {
-        const session = JSON.parse(userJson);
+    const session = readSession();
+    if (session) {
         hrSession = session;
         document.getElementById('hrNameDisplay').innerText = session.name || 'مدير النظام';
         document.getElementById('hrLoginSection').classList.add('hidden');
@@ -207,7 +215,7 @@ function checkSession() {
 
         // Restore active tab
         const savedTab = localStorage.getItem('hrActiveTab');
-        if (savedTab) {
+        if (savedTab && document.getElementById('tab-' + savedTab)) {
             showTab(savedTab);
         }
     }
@@ -392,7 +400,7 @@ function renderActiveTab(tabName) {
     if (tabName === 'attendance') renderAttendanceTable(allAttendanceData);
     if (tabName === 'employees') renderEmployeesTable(allEmployees);
     if (tabName === 'sites') renderSitesTable(allSites);
-    if (tabName === 'siteRequests') renderRequestsTable(allSiteRequests);
+    if (tabName === 'siteRequests') renderSiteRequestsTable(allSiteRequests);
     if (tabName === 'allowanceRequests') renderAllowanceRequestsTable(allAllowanceRequests);
     if (tabName === 'leaveRequests') renderLeaveRequestsTable(allLeaveRequests);
     if (tabName === 'settings') renderSettings(appSettings);
@@ -514,6 +522,11 @@ function formatAfterWorkOvertime(totalHours) {
     return `${remHours} ساعة`;
 }
 
+function fieldValue(id) {
+    const field = document.getElementById(id);
+    return field ? field.value : undefined;
+}
+
 function getLocalDateKey(date) {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -569,7 +582,7 @@ function renderAttendanceTable(data) {
     const employeeOnlyList = allEmployees.filter(e => !String(e.role).startsWith('hr'));
     const employeeOnlyIds = new Set(employeeOnlyList.map(e => String(e.id)));
 
-    const filterDateStr = filterDate || new Date().toISOString().split('T')[0];
+    const filterDateStr = filterDate || getLocalDateKey(new Date());
     const approvedLeaveEmployeeIds = new Set(
         allLeaveRequests.filter(req => req.leaveDate === filterDateStr && req.status === 'approved')
             .map(req => String(req.employeeId))
@@ -582,7 +595,6 @@ function renderAttendanceTable(data) {
         }
     });
     const presentCount = presentEmployeeIds.size;
-    const totalEmployees = employeeOnlyList.length;
 
     // Absent means: not present AND not on approved leave
     const absentEmployeeIds = employeeOnlyList
@@ -771,24 +783,6 @@ function getCurrentTransportPrice(record) {
     return Math.max(basePrice + extra - toTransportNumber(record.penaltyAmount), 0);
 }
 
-function calculateUniqueDailyTransport(records) {
-    const dailyTransport = {};
-    records.forEach(record => {
-        const dateStr = record.checkIn ? record.checkIn.slice(0, 10) : '';
-        if (!dateStr) return;
-
-        const dayKey = `${String(record.employeeId || '')}|${dateStr}`;
-        const transportValue = getCurrentTransportPrice(record);
-
-        if (!(dayKey in dailyTransport)) {
-            dailyTransport[dayKey] = transportValue;
-        } else if (transportValue > dailyTransport[dayKey]) {
-            dailyTransport[dayKey] = transportValue;
-        }
-    });
-
-    return Object.values(dailyTransport).reduce((sum, value) => sum + value, 0);
-}
 
 function getStatusMeta(status, dateKey) {
     // Check if it's a holiday or weekend for effective status
@@ -1218,7 +1212,6 @@ async function generateEmployeeDetailedReport() {
     const lateDates = new Set();
     const overtimeDates = new Set();
     const noCheckoutDates = new Set();
-    let totalTransport = 0;
 
     sortedRecords.forEach(record => {
         const dateKey = record.checkIn ? record.checkIn.slice(0, 10) : null;
@@ -1245,7 +1238,6 @@ async function generateEmployeeDetailedReport() {
         }
     });
 
-    totalTransport = calculateUniqueDailyTransport(sortedRecords);
 
     const workingDaysCount = getWorkingDaysCount(startDate, endDate);
     const daysPresent = presentDates.size;
@@ -1674,6 +1666,20 @@ async function generateReport() {
     });
 
     const reportAcc = {};
+    const employeesById = new Map();
+    for (const employee of allEmployees) {
+        const key = String(employee.id);
+        if (!employeesById.has(key)) employeesById.set(key, employee);
+    }
+    const weekendDays = getWeekendDaysFromSettings();
+    const holidayDatesSet = new Set();
+    const holidayUtcDates = new Set();
+    for (const holiday of allOfficialHolidays) {
+        if (!holiday.holidayDate) continue;
+        holidayDatesSet.add(holiday.holidayDate.split('T')[0]);
+        const date = new Date(holiday.holidayDate);
+        if (!isNaN(date)) holidayUtcDates.add(date.toISOString().slice(0, 10));
+    }
 
     filtered.forEach(record => {
         const empId = record.employeeId;
@@ -1707,13 +1713,8 @@ async function generateReport() {
         // A day is overtime if: status is 'overtime', OR it's a weekend/holiday with any attendance
         const recordDateObj = new Date(recordDate);
         const dayOfWeek = recordDateObj.getDay();
-        const weekendDays = getWeekendDaysFromSettings();
         const isWeekend = weekendDays.includes(dayOfWeek);
-        const isOfficialHoliday = allOfficialHolidays.some(h => {
-            if (!h.holidayDate) return false;
-            const holidayDate = new Date(h.holidayDate);
-            return holidayDate.toISOString().split('T')[0] === recordDate;
-        });
+        const isOfficialHoliday = holidayUtcDates.has(recordDate);
         const isOvertimeDay = record.status === 'overtime' || ((isWeekend || isOfficialHoliday) && record.status !== 'late' && record.status !== 'present');
 
         // Only count as regular attendance if not overtime
@@ -1743,7 +1744,7 @@ async function generateReport() {
             }
         }
         // Get current transport price from siteAllowances (reflects latest changes)
-        const employee = allEmployees.find(e => String(e.id) === String(empId));
+        const employee = employeesById.get(String(empId));
         const allowance = employee && employee.siteAllowances ?
             employee.siteAllowances.find(a => String(a.siteId) === String(record.siteId)) : null;
         const transportValue = allowance ? parseFloat(allowance.transportPrice || 0) :
@@ -1761,7 +1762,7 @@ async function generateReport() {
         reportAcc[empId].totalTransport = Object.values(map).reduce((sum, value) => sum + value, 0);
 
         // Calculate overtime pay based on employee salary
-        const employee = allEmployees.find(e => String(e.id) === String(empId));
+        const employee = employeesById.get(String(empId));
         const salary = employee ? parseFloat(employee.salary || 0) : 0;
         const dailyRate = salary / 30;
         reportAcc[empId].overtimePay = dailyRate * reportAcc[empId].overtime;
@@ -1786,8 +1787,6 @@ async function generateReport() {
         kpiTotalLates += data.lates;
 
         // Calculate approved leaves for this employee in the selected range to subtract from absence
-        const weekendDays = getWeekendDaysFromSettings();
-        const holidayDatesSet = new Set(allOfficialHolidays.map(h => h.holidayDate ? h.holidayDate.split('T')[0] : null).filter(Boolean));
 
         const approvedLeavesCount = allLeaveRequests.filter(req => {
             return String(req.employeeId) === String(empId) &&
@@ -1853,6 +1852,25 @@ async function sendCustomReport() {
 }
 
 // Export Report to Excel - Professional HR Report with Advanced Styling
+async function runExcelExport(button, exportFile) {
+    if (button.disabled) return;
+    const label = button.textContent;
+    button.disabled = true;
+    try {
+        if (typeof XLSX === 'undefined') {
+            button.textContent = 'جارٍ تحميل أداة التصدير…';
+            await loadPortalLibrary('XLSX');
+        }
+        await exportFile();
+    } catch (error) {
+        console.error('Excel export failed', error);
+        alert('تعذّر تصدير الملف. تحقق من الاتصال وأعد المحاولة.');
+    } finally {
+        button.textContent = label;
+        button.disabled = false;
+    }
+}
+
 function exportReportToExcel() {
     const startStr = document.getElementById('reportStartDate').value;
     const endStr = document.getElementById('reportEndDate').value;
@@ -2101,7 +2119,7 @@ function exportReportToExcel() {
     XLSX.utils.book_append_sheet(wb, ws, 'تقرير الحضور');
 
     // Generate filename with date
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateKey(new Date());
     const filename = `HR_Attendance_Report_${today}.xlsx`;
 
     // Download
@@ -2232,7 +2250,7 @@ function exportAttendanceToExcel() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'سجلات الحضور');
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateKey(new Date());
     const filename = `Daily_Attendance_${filterDate || today}.xlsx`;
 
     XLSX.writeFile(wb, filename);
@@ -2241,7 +2259,7 @@ function exportAttendanceToExcel() {
 // Export Employee Detailed Report to Excel
 function exportEmployeeDetailedToExcel() {
     const employeeSelect = document.getElementById('employeeDetailEmployee');
-    const employeeName = employeeSelect.options[employeeSelect.selectedIndex]?.text || 'غير محدد';
+    const employeeName = (employeeSelect.options[employeeSelect.selectedIndex] || {}).text || 'غير محدد';
     const startStr = document.getElementById('employeeReportStartDate').value;
     const endStr = document.getElementById('employeeReportEndDate').value;
 
@@ -2256,7 +2274,7 @@ function exportEmployeeDetailedToExcel() {
     const absent = document.getElementById('employeeDetailAbsent').textContent;
     const late = document.getElementById('employeeDetailLate').textContent;
     const overtime = document.getElementById('employeeDetailOvertime').textContent;
-    const afterWorkOvertime = document.getElementById('employeeDetailAfterWorkOvertime')?.textContent || '0 أيام';
+    const afterWorkOvertime = (document.getElementById('employeeDetailAfterWorkOvertime') || {}).textContent || '0 أيام';
     const overtimePay = document.getElementById('employeeDetailOvertimePay').textContent;
     const transport = document.getElementById('employeeDetailTransport').textContent;
 
@@ -2382,7 +2400,7 @@ function exportEmployeeDetailedToExcel() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'تقرير الموظف');
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateKey(new Date());
     const safeName = employeeName.replace(/[^a-zA-Z0-9\u0600-\u06FF]/g, '_');
     const filename = `Employee_Report_${safeName}_${today}.xlsx`;
 
@@ -2606,8 +2624,8 @@ async function exportAllEmployeesDetailedToExcel() {
         return;
     }
 
-    const startStr = document.getElementById('employeeReportStartDate')?.value;
-    const endStr = document.getElementById('employeeReportEndDate')?.value;
+    const startStr = fieldValue('employeeReportStartDate');
+    const endStr = fieldValue('employeeReportEndDate');
 
     if (!startStr || !endStr) {
         alert('يرجى تحديد الفترة الزمنية (من - إلى) أولاً.');
@@ -2782,8 +2800,23 @@ async function exportAllEmployeesDetailedToExcel() {
     }
 }
 
-function updateCharts(labels, latesData) {
-    const ctxLates = document.getElementById('latesChart').getContext('2d');
+let chartRequest = 0;
+async function updateCharts(labels, latesData) {
+    const request = ++chartRequest;
+    const canvas = document.getElementById('latesChart');
+    if (!canvas) return;
+    if (typeof Chart === 'undefined') {
+        canvas.hidden = true;
+        try {
+            await loadPortalLibrary('Chart');
+        } catch (error) {
+            console.warn('Chart unavailable', error);
+            return;
+        }
+        if (request !== chartRequest) return;
+    }
+    canvas.hidden = false;
+    const ctxLates = canvas.getContext('2d');
 
     if (latesChartInstance) latesChartInstance.destroy();
 
@@ -2829,30 +2862,7 @@ let currentEmployeeFilter = 'all'; // 'all', 'inactive', 'never', 'long_inactive
 let currentEmployeeSearchQuery = '';
 
 // Helper: Calculate employee last attendance date and activity status
-function getEmployeeActivityStatus(employeeId) {
-    if (!allAttendanceData || allAttendanceData.length === 0) {
-        return {
-            status: 'never',
-            label: 'لم يحضر أبداً ⚠️',
-            color: '#ef4444',
-            bg: 'rgba(239, 68, 68, 0.12)',
-            diffDays: Infinity,
-            lastDateStr: null,
-            isInactive: true
-        };
-    }
-
-    let latestCheckIn = null;
-    const empIdStr = String(employeeId);
-    for (let i = 0; i < allAttendanceData.length; i++) {
-        const att = allAttendanceData[i];
-        if (String(att.employeeId) === empIdStr && att.checkIn) {
-            if (!latestCheckIn || att.checkIn > latestCheckIn) {
-                latestCheckIn = att.checkIn;
-            }
-        }
-    }
-
+function getEmployeeActivityStatus(latestCheckIn) {
     if (!latestCheckIn) {
         return {
             status: 'never',
@@ -2898,17 +2908,18 @@ function getEmployeeActivityStatus(employeeId) {
 function setEmployeeFilter(filter) {
     currentEmployeeFilter = filter;
     document.querySelectorAll('.btn-filter').forEach(btn => btn.classList.remove('active'));
-    if (filter === 'all') document.getElementById('btnFilterAll')?.classList.add('active');
-    else if (filter === 'inactive') document.getElementById('btnFilterInactive')?.classList.add('active');
-    else if (filter === 'never') document.getElementById('btnFilterNever')?.classList.add('active');
-    else if (filter === 'long_inactive') document.getElementById('btnFilterLongInactive')?.classList.add('active');
-    else if (filter === 'active') document.getElementById('btnFilterActive')?.classList.add('active');
+    const buttons = {
+        all: 'btnFilterAll', inactive: 'btnFilterInactive', never: 'btnFilterNever',
+        long_inactive: 'btnFilterLongInactive', active: 'btnFilterActive'
+    };
+    const button = document.getElementById(buttons[filter]);
+    if (button) button.classList.add('active');
     filterEmployeesList();
 }
 
 function filterEmployeesList() {
     const input = document.getElementById('employeeSearchInput');
-    currentEmployeeSearchQuery = (input?.value || '').toLowerCase().trim();
+    currentEmployeeSearchQuery = ((input && input.value) || '').toLowerCase().trim();
     renderEmployeesTable(allEmployees);
 }
 
@@ -2983,11 +2994,21 @@ function renderEmployeesTable(data) {
     // Hide full HR admins (role === 'hr') from hr_viewer accounts
     const baseList = canManageEmp ? data : data.filter(record => record.role !== 'hr');
 
+    // One attendance scan per refresh, shared by counters, filtering and rows.
+    const latestByEmployee = new Map();
+    for (const record of allAttendanceData || []) {
+        if (!record.checkIn) continue;
+        const key = String(record.employeeId);
+        const previous = latestByEmployee.get(key);
+        if (!previous || record.checkIn > previous) latestByEmployee.set(key, record.checkIn);
+    }
+    const activity = new Map();
     // Calculate counts for the filter tabs
     let countAll = 0, countInactive = 0, countNever = 0, countLongInactive = 0, countActive = 0;
     baseList.forEach(record => {
         countAll++;
-        const act = getEmployeeActivityStatus(record.id);
+        const act = getEmployeeActivityStatus(latestByEmployee.get(String(record.id)));
+        activity.set(record, act);
         if (act.isInactive) countInactive++;
         if (act.status === 'never') countNever++;
         if (act.status === 'long_inactive') countLongInactive++;
@@ -3002,7 +3023,7 @@ function renderEmployeesTable(data) {
 
     // Filter display list
     const filteredData = baseList.filter(record => {
-        const act = getEmployeeActivityStatus(record.id);
+        const act = activity.get(record);
         if (currentEmployeeFilter === 'inactive' && !act.isInactive) return false;
         if (currentEmployeeFilter === 'never' && act.status !== 'never') return false;
         if (currentEmployeeFilter === 'long_inactive' && act.status !== 'long_inactive') return false;
@@ -3033,12 +3054,13 @@ function renderEmployeesTable(data) {
         return;
     }
 
+    const fragment = document.createDocumentFragment();
     filteredData.forEach(record => {
         let roleText = 'موظف (Employee)';
         if (record.role === 'hr') roleText = 'إدارة HR (كاملة)';
         else if (record.role === 'hr_viewer') roleText = 'مسؤول HR (عرض واطلاع)';
 
-        const act = getEmployeeActivityStatus(record.id);
+        const act = activity.get(record);
 
         const row = document.createElement('tr');
         row.innerHTML = `
@@ -3063,8 +3085,9 @@ function renderEmployeesTable(data) {
                 <button class="btn-danger" style="padding:5px 12px; font-size:0.85rem; width:auto; background:rgba(239,68,68,0.1); border:1px solid var(--danger); color:var(--danger);" onclick="deleteEntity('deleteEmployee', '${record.id}', '${record.name}')">حذف 🗑️</button>
             </td>` : ''}
         `;
-        tbody.appendChild(row);
+        fragment.appendChild(row);
     });
+    tbody.appendChild(fragment);
 }
 
 async function fetchSites(force = false) {
@@ -3406,8 +3429,8 @@ async function openManualAttendanceModal() {
         });
     }
 
-    const filterDate = document.getElementById('attendanceDateFilter')?.value;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const filterDate = fieldValue('attendanceDateFilter');
+    const todayStr = getLocalDateKey(new Date());
     const dateInput = document.getElementById('manualDate');
     if (dateInput) dateInput.value = filterDate || todayStr;
 
@@ -3512,12 +3535,12 @@ function closeManualAttendanceModal() {
 }
 
 async function submitManualAttendance() {
-    const attendanceId = document.getElementById('manualAttendanceId')?.value;
-    const employeeId = document.getElementById('manualEmpId')?.value;
-    const siteId = document.getElementById('manualSiteId')?.value;
-    const date = document.getElementById('manualDate')?.value;
-    const checkInTime = document.getElementById('manualCheckIn')?.value;
-    const checkOutTime = document.getElementById('manualCheckOut')?.value;
+    const attendanceId = fieldValue('manualAttendanceId');
+    const employeeId = fieldValue('manualEmpId');
+    const siteId = fieldValue('manualSiteId');
+    const date = fieldValue('manualDate');
+    const checkInTime = fieldValue('manualCheckIn');
+    const checkOutTime = fieldValue('manualCheckOut');
 
     if (!employeeId || !date || !checkInTime) {
         alert('يرجى ملء كافة الحقول المطلوبة: الموظف والتاريخ ووقت الحضور');
@@ -4001,10 +4024,10 @@ async function loadBackupStatus() {
         const json = await res.json();
 
         if (json.success) {
-            sbCountEl.innerText = json.supabase?.employees ?? "-";
-            gsCountEl.innerText = json.googleSheets?.employees ?? "-";
+            sbCountEl.innerText = json.supabase && json.supabase.employees != null ? json.supabase.employees : "-";
+            gsCountEl.innerText = json.googleSheets && json.googleSheets.employees != null ? json.googleSheets.employees : "-";
             
-            if (json.googleSheets?.online) {
+            if (json.googleSheets && json.googleSheets.online) {
                 statusEl.innerText = "متصل 🟢";
                 statusEl.style.color = "#10b981";
             } else {
@@ -4094,7 +4117,7 @@ async function downloadFullBackupJson() {
         downloadAnchor.click();
         downloadAnchor.remove();
 
-        alert(`✅ تم تحميل ملف النسخة الاحتياطية بنجاح!\nعدد الموظفين: ${result.counts?.employees || 0}\nعدد المواقع: ${result.counts?.sites || 0}\nسجلات الحضور: ${result.counts?.attendance || 0}`);
+        alert(`✅ تم تحميل ملف النسخة الاحتياطية بنجاح!\nعدد الموظفين: ${(result.counts || {}).employees || 0}\nعدد المواقع: ${(result.counts || {}).sites || 0}\nسجلات الحضور: ${(result.counts || {}).attendance || 0}`);
     } catch (e) {
         console.error("Export backup error:", e);
         alert("تعذر تنزيل النسخة الاحتياطية: " + e.message);
@@ -4719,7 +4742,7 @@ async function approveLeaveRequest(id) {
     try {
         const res = await fetch(API_URL, {
             method: 'POST',
-            body: JSON.stringify({ action: 'approveLeaveRequest', id: id, approvedBy: hrSession?.name || 'HR' }),
+            body: JSON.stringify({ action: 'approveLeaveRequest', id: id, approvedBy: (hrSession && hrSession.name) || 'HR' }),
             headers: { 'Content-Type': 'text/plain' }
         });
         const result = await res.json();
@@ -4790,7 +4813,7 @@ async function clearProcessedLeaveRequests() {
 // ============================================
 
 async function fetchDeviceChangeRequests() {
-    const filter = document.getElementById('deviceRequestFilter')?.value || '';
+    const filter = fieldValue('deviceRequestFilter') || '';
     document.getElementById('loader').classList.remove('hidden');
     try {
         const res = await fetch(API_URL, {
@@ -5137,13 +5160,15 @@ function renderNotificationsList(type = 'pc') {
             <div style="display:flex; align-items:flex-start; gap:10px;">
                 <span style="font-size:20px;">${icon}</span>
                 <div style="flex:1;">
-                    <div style="font-weight:bold; font-size:13px; margin-bottom:2px;">${notif.title}</div>
-                    <div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">${notif.message}</div>
+                    <div style="font-weight:bold; font-size:13px; margin-bottom:2px;" data-notice-title></div>
+                    <div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;" data-notice-message></div>
                     <div style="font-size:10px; color:var(--secondary);">${timeAgo}</div>
                 </div>
                 <span style="width:6px; height:6px; background:var(--secondary); border-radius:50%; margin-top:5px;"></span>
             </div>
         `;
+        item.querySelector('[data-notice-title]').textContent = notif.title || '';
+        item.querySelector('[data-notice-message]').textContent = notif.message || '';
         list.appendChild(item);
     });
 }
@@ -5215,9 +5240,11 @@ async function markAllNotificationsAsRead() {
 
 // Close notifications dropdown when clicking outside
 document.addEventListener('click', (e) => {
-    const container = document.getElementById('notificationContainer');
-    const dropdown = document.getElementById('notificationDropdown');
-    if (container && dropdown && !container.contains(e.target)) {
-        dropdown.classList.add('hidden');
+    for (const suffix of ['PC', 'Mobile']) {
+        const container = document.getElementById('notificationContainer' + suffix);
+        if (container && !container.contains(e.target)) {
+            const dropdown = document.getElementById('notificationDropdown' + suffix);
+            if (dropdown) dropdown.classList.add('hidden');
+        }
     }
 });

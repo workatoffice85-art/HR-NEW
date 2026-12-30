@@ -1447,7 +1447,7 @@ export default async function handler(req, res) {
                     success: true,
                     alreadyProcessed: currentStatus !== 'pending',
                     decision: decision,
-                    requestDetails: requestDetails
+                    requestDetails: { ...requestDetails, requestType }
                 });
             }
 
@@ -1827,15 +1827,13 @@ export default async function handler(req, res) {
             }
 
             // 1. Fetch data in parallel with pagination
-            const [empRes, sites, attendance, leaveRequests, allowanceRequests, siteRequests, deviceReqRes, allAllowances] = await Promise.all([
+            const [empRes, attendance, leaveRequests, allowanceRequests, siteRequests, deviceRequests] = await Promise.all([
                 fetchAllRows('employees', 'id, name, role'),
-                fetchAllRows('sites'),
                 fetchAllRows('attendance'),
                 fetchAllRows('leaveRequests'),
                 fetchAllRows('allowanceRequests'),
                 fetchAllRows('siteRequests'),
-                fetchAllRows('device_change_requests'),
-                fetchAllRows('siteAllowances')
+                fetchAllRows('device_change_requests')
             ]);
 
             const today = getCairoDateString(new Date());
@@ -1844,7 +1842,8 @@ export default async function handler(req, res) {
             // Filter out admin and hr from active employee list
             const activeEmployees = (empRes || []).filter(e => e.role !== 'admin' && e.role !== 'hr');
             const presentIds = new Set(todayAtt.map(r => String(r.employeeId)));
-            const presentCount = presentIds.size;
+            const presentEmployeesList = activeEmployees.filter(e => presentIds.has(String(e.id)));
+            const presentCount = presentEmployeesList.length;
 
             const todayApprovedLeaves = (leaveRequests || []).filter(r => r.status === 'approved' && r.leaveDate === today);
             const leaveEmpIds = new Set(todayApprovedLeaves.map(l => String(l.employeeId)));
@@ -1854,10 +1853,10 @@ export default async function handler(req, res) {
 
             const absentCount = absentEmployeesList.length;
 
-            const pendingLeaves = (leaveRes.data || []).filter(r => r.status === 'pending');
-            const pendingAllowances = allowRes.data || [];
-            const pendingSites = siteReqRes.data || [];
-            const pendingDevices = deviceReqRes.data || [];
+            const pendingLeaves = leaveRequests.filter(r => r.status === 'pending');
+            const pendingAllowances = allowanceRequests.filter(r => r.status === 'pending');
+            const pendingSites = siteRequests.filter(r => r.status === 'pending');
+            const pendingDevices = deviceRequests.filter(r => r.status === 'pending');
 
             const hostHeader = req.headers.host || 'localhost:3000';
             const protocol = hostHeader.includes('localhost') || hostHeader.includes('127.0.0.1') ? 'http' : 'https';
@@ -1880,7 +1879,7 @@ export default async function handler(req, res) {
 
             // Build Today's Present Employees HTML (replacing Sites HTML)
             let presentHtml = '';
-            const presentEmployeesList = activeEmployees.filter(e => presentIds.has(String(e.id)));
+
             if (presentEmployeesList.length === 0) {
                 presentHtml = `
                     <div style="text-align: center; color: #64748b; padding: 15px; font-size: 14px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #ffffff; font-family: 'Cairo', 'Segoe UI', sans-serif;">
@@ -3760,14 +3759,6 @@ export default async function handler(req, res) {
                 : `تم تقديم طلب الإجازة لعدد ${payloads.length} أيام بنجاح. (تم تجاهل الأيام المسجلة مسبقاً إن وجدت)`;
 
             return res.status(200).json({ success: true, message: resultMsg });
-        }
-
-        if (action === "getLeaveRequests") {
-            let query = supabase.from('leaveRequests').select('*');
-            if (data.employeeId) query = query.eq('employeeId', data.employeeId);
-            const { data: reqs, error } = await query.order('createdAt', { ascending: false });
-            if (error) throw error;
-            return res.status(200).json({ success: true, data: reqs || [] });
         }
 
         if (action === "approveLeaveRequest") {

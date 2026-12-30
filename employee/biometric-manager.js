@@ -290,17 +290,7 @@ class BiometricManager {
     }
 
     async _enrollFace(videoElement, modelUrl = '../models') {
-        if (!faceapi) {
-            throw new Error('face-api.js not loaded');
-        }
-        
-        // Ensure models are loaded
-        await Promise.all([
-            faceapi.nets.ssdMobilenetv1.loadFromUri(modelUrl),
-            faceapi.nets.faceLandmark68Net.loadFromUri(modelUrl),
-            faceapi.nets.faceRecognitionNet.loadFromUri(modelUrl)
-        ]);
-        
+        await this.loadFaceModels(modelUrl);
         const detectOptions = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.3 });
         const detection = await faceapi.detectSingleFace(videoElement, detectOptions)
             .withFaceLandmarks()
@@ -407,36 +397,28 @@ class BiometricManager {
     async authenticate(biometricData, options = {}) {
         let data = typeof biometricData === 'string' ? JSON.parse(biometricData) : biometricData;
         
-        console.log('🔐 Auth Debug - After first parse:', { type: typeof data, isString: typeof data === 'string', dataType: data?.type, hasCredentialId: !!data?.credentialId });
         
         // Handle double-encoded data from old registrations (data might still be a string)
         if (typeof data === 'string') {
             try {
                 data = JSON.parse(data);
-                console.log('🔐 Auth Debug - After second parse (double-encoded fix):', { type: typeof data, dataType: data?.type });
             } catch (e) {
-                console.log('🔐 Auth Debug - Second parse failed:', e.message);
             }
         }
         
         // Handle new format: { type: 'fingerprint', data: {...} }
         if (data.type === 'fingerprint' || data.type === 'face_hardware') {
-            console.log('🔐 Auth Debug - Extracting nested data for', data.type);
             // Extract the actual credential data from nested structure
             if (typeof data.data === 'string') {
                 try {
                     data = JSON.parse(data.data);
-                    console.log('🔐 Auth Debug - Nested data parsed, credentialId:', !!data.credentialId);
                 } catch (e) {
-                    console.log('🔐 Auth Debug - Nested parse failed:', e.message);
                 }
             } else if (data.data) {
                 data = data.data;
-                console.log('🔐 Auth Debug - Using nested data object, credentialId:', !!data.credentialId);
             }
         }
         
-        console.log('🔐 Auth Debug - Final data check:', { type: data?.type, isArray: Array.isArray(data), hasCredentialId: !!data?.credentialId });
         
         if (data.type === 'face' || (data.credentialId === undefined && Array.isArray(data))) {
             // Camera-based face recognition (face-api.js)
@@ -450,7 +432,8 @@ class BiometricManager {
     }
 
     async _authenticateFace(storedDescriptor, videoElement) {
-        if (!faceapi || !videoElement) {
+        await this.loadFaceModels();
+        if (!videoElement) {
             throw new Error('face-api.js not loaded or no video element');
         }
         
@@ -565,18 +548,18 @@ class BiometricManager {
     // Helper: Load face-api models
     // ============================================================
     
-    async loadFaceModels(modelUrl = '../models') {
-        if (!faceapi) {
-            throw new Error('face-api.js not loaded');
+    loadFaceModels(modelUrl = '../models') {
+        if (!this.modelsReady) {
+            this.modelsReady = loadPortalLibrary('faceapi').then(api => {
+                const nets = api.nets;
+                return Promise.all([nets.ssdMobilenetv1, nets.faceLandmark68Net, nets.faceRecognitionNet]
+                    .map(net => net.isLoaded ? true : net.loadFromUri(modelUrl)));
+            }).then(() => true).catch(error => {
+                this.modelsReady = null;
+                throw error;
+            });
         }
-        
-        await Promise.all([
-            faceapi.nets.ssdMobilenetv1.loadFromUri(modelUrl),
-            faceapi.nets.faceLandmark68Net.loadFromUri(modelUrl),
-            faceapi.nets.faceRecognitionNet.loadFromUri(modelUrl)
-        ]);
-        
-        return true;
+        return this.modelsReady;
     }
 }
 
