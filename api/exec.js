@@ -30,7 +30,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 /**
  * Helper: Fetch all rows from a Supabase table using pagination (bypassing PostgREST 1,000 row default limit)
  */
-async function fetchAllRows(table, select = '*', orderColumn = null, ascending = true) {
+async function fetchAllRows(table, select = '*', orderColumn = null, ascending = true, employeeId = null) {
     const READ_PAGE_SIZE = 1000;
     const rows = [];
     let from = 0;
@@ -38,8 +38,10 @@ async function fetchAllRows(table, select = '*', orderColumn = null, ascending =
     while (true) {
         const to = from + READ_PAGE_SIZE - 1;
         let query = supabase.from(table).select(select).range(from, to);
+        if (employeeId != null) query = query.eq('employeeId', employeeId);
         if (orderColumn) {
             query = query.order(orderColumn, { ascending });
+            if (table === 'attendance') query = query.order('id', { ascending });
         }
         const { data, error } = await query;
         if (error) {
@@ -59,7 +61,7 @@ async function fetchAllRows(table, select = '*', orderColumn = null, ascending =
 const googleSheetsCacheStore = new Map();
 const GOOGLE_SHEETS_CACHE_TTL = 5 * 60 * 1000; // 5 minutes cache
 
-async function fetchGoogleSheetsAttendanceWithCache(employeeId = '', startDate = '', endDate = '') {
+async function fetchGoogleSheetsAttendanceWithCache(employeeId = '', startDate = '', endDate = '', strict = false) {
     const now = Date.now();
     const cacheKey = `${employeeId}_${startDate}_${endDate}`;
 
@@ -90,7 +92,8 @@ async function fetchGoogleSheetsAttendanceWithCache(employeeId = '', startDate =
         const gsData = await gsRes.json();
         if (!gsData.success) throw new Error(gsData.message || "Failed to fetch Google Sheets dashboard data");
 
-        const attendance = Array.isArray(gsData.attendance) ? gsData.attendance : [];
+        if (!Array.isArray(gsData.attendance)) throw new Error('Invalid attendance archive');
+        const attendance = gsData.attendance;
         googleSheetsCacheStore.set(cacheKey, {
             timestamp: now,
             data: attendance
@@ -98,6 +101,7 @@ async function fetchGoogleSheetsAttendanceWithCache(employeeId = '', startDate =
         return attendance;
     } catch (err) {
         console.error("fetchGoogleSheetsAttendanceWithCache error:", err.message);
+        if (strict) throw err;
         // Fallback to cache if available, even if expired
         if (cached) return cached.data;
         return [];
@@ -2234,8 +2238,11 @@ export default async function handler(req, res) {
         }
 
         if (action === "getAttendance") {
+            const reportHistory = data.reportHistory === true || data.reportHistory === '1';
             let sbAtt;
-            if (data.employeeId) {
+            if (reportHistory && data.employeeId) {
+                sbAtt = await fetchAllRows('attendance', '*', 'checkIn', true, data.employeeId);
+            } else if (data.employeeId) {
                 const { data: res, error } = await supabase.from('attendance').select('*').eq('employeeId', data.employeeId).order('checkIn', { ascending: true });
                 if (error) throw error;
                 sbAtt = res;
@@ -2256,7 +2263,8 @@ export default async function handler(req, res) {
                     const gsAttendance = await fetchGoogleSheetsAttendanceWithCache(
                         data.employeeId || '',
                         data.startDate || '',
-                        data.endDate || ''
+                        data.endDate || '',
+                        reportHistory
                     );
 
                     // Filter sheets rows by employee and date parameters if present
@@ -2292,6 +2300,9 @@ export default async function handler(req, res) {
                     mergedAttendance.sort((a, b) => new Date(a.checkIn) - new Date(b.checkIn));
                 } catch (gsError) {
                     console.error("Failed to merge archive records from Google Sheets:", gsError);
+                    if (reportHistory) return res.status(200).json({
+                        success: false, message: 'تعذّر استرجاع أرشيف الحضور اللازم لحساب الرصيد.'
+                    });
                     // Safe fallback: continue with Supabase-only data
                 }
             }

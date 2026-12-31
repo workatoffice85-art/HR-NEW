@@ -28,6 +28,7 @@ function loadPortal(name) {
         }
     });
     const run = code => vm.runInContext(code, context);
+    run(fs.readFileSync('assets/after-work.js', 'utf8'));
     run(fs.readFileSync(name + '/app.js', 'utf8'));
     return { run, events, storage, element: document.getElementById };
 }
@@ -133,4 +134,92 @@ test('face models are loaded once on demand and never during installation', asyn
     await Promise.all([manager.loadFaceModels(), manager.loadFaceModels()]);
     await manager.loadFaceModels();
     assert.equal(downloads, 3);
+});
+
+function attendance(day, from, to, employeeId = 'a', status = 'present') {
+    return { employeeId, status, checkIn: day + 'T' + from + '+02:00',
+        checkOut: to && day + 'T' + to + '+02:00' };
+}
+
+function overtime(records, from = '2027-01-01', to = '2027-01-31', id = 'a') {
+    const { run } = loadPortal('hr');
+    const report = run('AfterWork.calculate(' + JSON.stringify(records) + ', "' + from + '", "' + to + '")');
+    return { ...report.get(id) };
+}
+
+test('21:01 is inclusive and requires eight completed hours', () => {
+    for (const [from, to, special, earned] of [
+        ['08:00', '20:59', 0, 17940], ['08:00', '21:00:59', 0, 18059],
+        ['08:00', '21:01', 1, 0], ['08:00', '23:00', 1, 0],
+        ['14:00', '21:30', 0, 0], ['14:00', '22:00', 1, 0],
+        ['14:00', '22:01', 1, 0], ['08:00', null, 0, 0]
+    ]) {
+        const result = overtime([attendance('2027-01-03', from, to)]);
+        assert.equal(result.special, special, from + ' to ' + to);
+        assert.equal(result.earned, earned);
+    }
+    assert.equal(overtime([attendance('2027-01-03','08:00','23:00','a','no_checkout')]).due, 0);
+});
+
+test('only the December remainder is carried, with January special days kept separate', () => {
+    const records = [
+        attendance('2026-11-03','08:00','18:00'),
+        attendance('2026-12-03','08:00','23:00'),
+        attendance('2026-12-04','08:00','23:00'),
+        attendance('2026-12-05','08:00','17:00'),
+        attendance('2027-01-03','08:00','17:00'),
+        attendance('2027-01-04','08:00','23:00'),
+        attendance('2027-01-05','08:00','19:00'),
+        attendance('2027-01-05','08:00','20:00','b')
+    ];
+    assert.deepEqual(overtime(records), { opening:25200, earned:14400, whole:1, special:1, due:2, closing:10800 });
+    assert.equal(overtime(records,'2027-02-01','2027-02-28').opening, 10800);
+    assert.equal(overtime(records,'2028-01-01','2028-01-31').opening, 10800);
+    assert.equal(overtime(records,'2027-01-04','2027-01-05').due, 1);
+    assert.equal(overtime(records,'2027-01-01','2027-01-31','b').closing, 14400);
+    const { run, element } = loadPortal('employee');
+    run("currentUser = {id:'a'}; renderMyReports(" + JSON.stringify(records.slice(0,-1)) + ", '2026-12')");
+    assert.equal(element('empTotalAfterWorkOvertimeDays').innerText, '1 يوم و 7 ساعة');
+    run("renderMyReports(" + JSON.stringify(records.slice(0,-1)) + ", '2027-01')");
+    assert.equal(element('empTotalAfterWorkOvertimeDays').innerText, '2 يوم');
+    assert.match(element('myReportsTableBody').innerHTML, /يوم استثنائي/);
+});
+
+test('no duplicate special days or double counting of the same shift', () => {
+    const a = attendance('2027-01-03','08:00','23:00');
+    const b = attendance('2027-01-03','10:00','21:45');
+    const c = attendance('2027-01-04','08:00','16:01');
+    const records = [a,b,c,{...a},{...c}];
+    assert.deepEqual(overtime(records), { opening:0, earned:60, whole:0, special:1, due:1, closing:60 });
+});
+
+test('an ordinary full day plus precise minutes crosses the year boundary once', () => {
+    const records = [attendance('2027-12-02','05:00','20:59'), attendance('2028-01-02','08:00','16:01')];
+    assert.deepEqual(overtime(records, '2028-01-01','2028-01-31'),
+        { opening:28740, earned:60, whole:1, special:0, due:1, closing:0 });
+});
+
+test('December rounding cannot reissue a day already credited, and automatic closing is excluded', () => {
+    const december = attendance('2026-12-07','08:00','23:59:59');
+    const auto = { ...attendance('2027-01-01','08:00','23:59:59.999','a','overtime'), totalHours:0 };
+    assert.deepEqual(overtime([december,auto]), { opening:0, earned:0, whole:0, special:0, due:0, closing:0 });
+});
+
+test('custom dates use earlier hours without reissuing completed days', () => {
+    const records = [
+        attendance('2026-12-07','08:00','23:00'),
+        attendance('2027-01-03','08:00','18:00'),
+        attendance('2027-01-04','08:00','21:01'),
+        attendance('2027-01-05','08:00','19:00')
+    ];
+    assert.deepEqual(overtime(records, '2027-01-04','2027-01-05'),
+        { opening:3600, earned:10800, whole:0, special:1, due:1, closing:14400 });
+    assert.deepEqual(overtime(records.reverse(),'2027-01-01','2027-01-31'),
+        { opening:25200, earned:18000, whole:1, special:1, due:2, closing:14400 });
+});
+
+test('report archive queries include the December seed even years later', () => {
+    const { run } = loadPortal('hr');
+    assert.equal(run("AfterWork.historyStart('2029-02-01','2029-02-28')"), '2026-12-01');
+    assert.equal(run("AfterWork.historyStart('2026-09-01','2026-09-30')"), '2026-09-01');
 });

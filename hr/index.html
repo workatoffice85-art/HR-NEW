@@ -587,6 +587,10 @@
                     </div>
                 </div>
 
+                <details id="overtimeLedger" hidden>
+                    <summary>تفاصيل أرصدة الإضافي بعد ساعات العمل</summary>
+                    <div id="overtimeBalances"></div>
+                </details>
                 <div class="charts-grid">
                     <div class="chart-card">
                         <canvas id="latesChart"></canvas>
@@ -695,6 +699,7 @@
                     </div>
                 </div>
 
+                <section id="employeeOvertimeBalance" class="ot-balance" hidden></section>
                 <div class="table-container">
                     <table>
                         <thead>
@@ -1081,7 +1086,7 @@
                         <div class="input-group">
                             <label>احتساب الإضافي بعد ساعات العمل</label>
                             <small style="color:var(--text-muted); display:block;">يتم احتساب الإضافي تلقائياً عندما
-                                يتجاوز الموظف 8 ساعات عمل من وقت تسجيل الحضور.</small>
+                                يتجاوز الموظف 8 ساعات عمل من وقت تسجيل الحضور. من يناير 2027، يُرحّل باقي الساعات بدءًا برصيد ديسمبر 2026. الانصراف من 9:01 مساءً بعد إتمام 8 ساعات يمنح يومًا واحدًا بدل ساعات ذلك اليوم.</small>
                         </div>
                         <div class="input-group">
                             <label>أيام الإجازة في الأسبوع</label>
@@ -1413,7 +1418,8 @@
         }
     </script>
     <script src="../assets/libraries.js"></script>
-    <script src="app.js?v=3.0"></script>
+    <script src="../assets/after-work.js?v=1"></script>
+    <script src="app.js?v=3.1"></script>
 </body>
 
 </html>

@@ -200,3 +200,20 @@ body .btn-primary.hidden {display:none !important}
   .staff .services button, .admin .nav-link, .portal-btn {transition:none !important}
   .staff .services svg {flex-shrink:0}
 }
+
+/* After-work credit ledger */
+.ot-balance, #overtimeLedger {
+  border: 1px solid var(--card-border);
+  background: #102030;
+  padding: 16px;
+  margin: 16px 0;
+  border-radius: 14px;
+  text-align: right;
+}
+#overtimeLedger summary { cursor: pointer; font-weight: 700; color: #b6e9a5 }
+#overtimeBalances {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.ot-balance h3 {font-size:1rem; margin:0 0 10px; overflow-wrap:anywhere}
+.ot-balance > div {display:flex; justify-content:space-between; gap:10px; padding:8px 0; font-size:.94rem}
+.ot-balance > div:nth-last-of-type(2) {border-top:1px solid var(--card-border); color:#a2eb8f}
+.ot-balance strong {font-variant-numeric:tabular-nums; text-align:left}
+.ot-balance small {display:block; color:var(--text-muted); line-height:1.65}

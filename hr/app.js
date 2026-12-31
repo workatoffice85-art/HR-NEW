@@ -806,7 +806,12 @@ function getStatusMeta(status, dateKey) {
     return { text: 'حاضر', color: 'var(--secondary)' };
 }
 
+let detailBalance = null;
+let generalBalance = null;
+
 function resetEmployeeDetailedReportView(message) {
+    detailBalance = null;
+    document.getElementById('employeeOvertimeBalance').hidden = true;
     document.getElementById('employeeDetailPresent').innerText = '0';
     document.getElementById('employeeDetailAbsent').innerText = '0';
     document.getElementById('employeeDetailLate').innerText = '0';
@@ -1141,6 +1146,41 @@ async function rollbackEmployeeAllowancesForPeriod() {
     }
 }
 
+async function loadReportHistory(start, end, employeeId) {
+    const historyStart = AfterWork.historyStart(start, end);
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 365);
+    if (new Date(historyStart) >= cutoff) return true;
+    const loader = document.getElementById('loader');
+    const wasHidden = loader && loader.classList.contains('hidden');
+    if (wasHidden) loader.classList.remove('hidden');
+    const reportHistory = end >= AfterWork.FIRST;
+    try {
+        const response = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'getAttendance', employeeId, startDate: historyStart, endDate: end,
+                includeArchive: true, reportHistory
+            })
+        });
+        const result = await response.json();
+        if (!result.success || !Array.isArray(result.data)) throw new Error('Archive unavailable');
+        const records = new Map();
+        const add = r => records.set(r.id || r.employeeId + '_' + r.checkIn, r);
+        allAttendanceData.forEach(add);
+        result.data.forEach(add);
+        allAttendanceData = Array.from(records.values());
+        return true;
+    } catch (error) {
+        console.error('Attendance archive unavailable', error);
+        if (reportHistory) alert('تعذّر تحميل الأرشيف لحساب الرصيد. أعد المحاولة قبل اعتماد التقرير.');
+        return !reportHistory;
+    } finally {
+        if (wasHidden) loader.classList.add('hidden');
+    }
+}
+
 async function generateEmployeeDetailedReport() {
     const employeeSelect = document.getElementById('employeeDetailEmployee');
     const employeeId = employeeSelect.value;
@@ -1161,45 +1201,10 @@ async function generateEmployeeDetailedReport() {
         await fetchAttendance();
     }
 
-    // --- SMART RETRIEVAL LAYER FOR OLD ARCHIVED ATTENDANCE ---
-    const retentionCutoff = new Date();
-    retentionCutoff.setDate(retentionCutoff.getDate() - 365);
-
-    if (startDate < retentionCutoff) {
-        const loader = document.getElementById('loader');
-        if (loader) loader.classList.remove('hidden');
-        try {
-            const res = await fetch(API_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'getAttendance',
-                    employeeId: employeeId,
-                    startDate: startStr,
-                    endDate: endStr,
-                    includeArchive: true
-                })
-            });
-            const result = await res.json();
-            if (result.success && Array.isArray(result.data)) {
-                // Merge into allAttendanceData to prevent duplicates and keep cache updated
-                const attMap = new Map();
-                allAttendanceData.forEach(r => {
-                    const sig = r.id || `${r.employeeId}_${r.checkIn}`;
-                    attMap.set(sig, r);
-                });
-                result.data.forEach(r => {
-                    const sig = r.id || `${r.employeeId}_${r.checkIn}`;
-                    attMap.set(sig, r);
-                });
-                allAttendanceData = Array.from(attMap.values());
-            }
-        } catch (e) {
-            console.error("Failed to fetch historical attendance archive:", e);
-        }
-        if (loader) loader.classList.add('hidden');
+    if (!await loadReportHistory(startStr, endStr, employeeId)) {
+        resetEmployeeDetailedReportView('تعذّر استرجاع الأرشيف لحساب الرصيد.');
+        return;
     }
-    // --- END OF SMART RETRIEVAL LAYER ---
 
     const employeeRecords = allAttendanceData.filter(record => {
         const recordDateStr = record.checkIn ? record.checkIn.slice(0, 10) : '';
@@ -1298,10 +1303,13 @@ async function generateEmployeeDetailedReport() {
     const calculatedTotalTransport = Object.values(dailyTotalTransport).reduce((sum, val) => sum + val, 0);
     const remainingAllowances = Math.max(calculatedTotalTransport - paidAllowances, 0);
 
+    const balance = AfterWork.calculate(allAttendanceData, startStr, endStr);
+    detailBalance = { balance, employeeId };
+    AfterWork.display(document.getElementById('employeeOvertimeBalance'), balance, employeeId);
     let totalAfterWorkHours = 0;
     sortedRecords.forEach(record => {
         const dateKey = record.checkIn ? record.checkIn.slice(0, 10) : '';
-        if (dateKey && record.status !== 'no_checkout') {
+        if (dateKey && dateKey < AfterWork.FIRST && record.status !== 'no_checkout') {
             totalAfterWorkHours += calculateOvertimeHours(record.checkIn, record.checkOut);
         }
     });
@@ -1311,7 +1319,7 @@ async function generateEmployeeDetailedReport() {
     document.getElementById('employeeDetailLate').innerText = String(lateDates.size);
     document.getElementById('employeeDetailOvertime').innerText = String(overtimeDays);
     const elAfterWorkOt = document.getElementById('employeeDetailAfterWorkOvertime');
-    if (elAfterWorkOt) elAfterWorkOt.innerText = formatAfterWorkOvertime(totalAfterWorkHours);
+    if (elAfterWorkOt) elAfterWorkOt.innerText = balance.summary(employeeId, totalAfterWorkHours);
     document.getElementById('employeeDetailNoCheckout').innerText = String(noCheckoutDates.size);
     document.getElementById('employeeDetailLeaveRequests').innerText = String(leaveRequestsCount);
     document.getElementById('employeeDetailOvertimePay').innerText = overtimePay.toFixed(2);
@@ -1458,8 +1466,7 @@ async function generateEmployeeDetailedReport() {
                     transportDisplay = `<span style="text-decoration: line-through; color: var(--text-muted); font-size: 0.8rem;">${originalTransport.toFixed(2)}</span> <span style="color: var(--danger); font-weight: bold;">${currentTransport.toFixed(2)} ج.م</span>`;
                 }
 
-                const isAfterWork = record.status !== 'no_checkout' && calculateOvertimeHours(record.checkIn, record.checkOut) > 0;
-                const afterWorkDisplay = isAfterWork ? `<span style="color:#3b82f6; font-weight:bold;">نعم ✓</span>` : '-';
+                const afterWorkDisplay = balance.label(record);
 
                 detailedHtml.push(`
                     <tr>
@@ -1617,44 +1624,12 @@ async function generateReport() {
     const endDate = new Date(endStr);
     endDate.setHours(23, 59, 59, 999);
 
-    // --- SMART RETRIEVAL LAYER FOR OLD ARCHIVED ATTENDANCE (GENERAL REPORT) ---
-    const retentionCutoff = new Date();
-    retentionCutoff.setDate(retentionCutoff.getDate() - 365);
-
-    if (startDate < retentionCutoff) {
-        const loader = document.getElementById('loader');
-        if (loader) loader.classList.remove('hidden');
-        try {
-            const res = await fetch(API_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'getAttendance',
-                    startDate: startStr,
-                    endDate: endStr,
-                    includeArchive: true
-                })
-            });
-            const result = await res.json();
-            if (result.success && Array.isArray(result.data)) {
-                // Merge into allAttendanceData
-                const attMap = new Map();
-                allAttendanceData.forEach(r => {
-                    const sig = r.id || `${r.employeeId}_${r.checkIn}`;
-                    attMap.set(sig, r);
-                });
-                result.data.forEach(r => {
-                    const sig = r.id || `${r.employeeId}_${r.checkIn}`;
-                    attMap.set(sig, r);
-                });
-                allAttendanceData = Array.from(attMap.values());
-            }
-        } catch (e) {
-            console.error("Failed to fetch general historical attendance archive:", e);
-        }
-        if (loader) loader.classList.add('hidden');
+    if (!await loadReportHistory(startStr, endStr)) {
+        generalBalance = null;
+        document.getElementById('overtimeLedger').hidden = true;
+        document.getElementById('reportsTableBody').textContent = '';
+        return;
     }
-    // --- END OF SMART RETRIEVAL LAYER ---
 
     if (allAttendanceData.length === 0) return;
 
@@ -1665,6 +1640,8 @@ async function generateReport() {
         return recordDateStr >= startStr && recordDateStr <= endStr;
     });
 
+    const balance = AfterWork.calculate(allAttendanceData, startStr, endStr);
+    generalBalance = balance;
     const reportAcc = {};
     const employeesById = new Map();
     for (const employee of allEmployees) {
@@ -1705,7 +1682,7 @@ async function generateReport() {
         const empStats = reportAcc[empId];
 
         // Accumulate overtime hours worked beyond 8 regular hours
-        if (recordDate && record.status !== 'no_checkout') {
+        if (recordDate && recordDate < AfterWork.FIRST && record.status !== 'no_checkout') {
             empStats.afterWorkOvertimeHours += calculateOvertimeHours(record.checkIn, record.checkOut);
         }
 
@@ -1810,7 +1787,7 @@ async function generateReport() {
                 <td data-label="أيام الغياب"><span style="color:${absentDays > 0 ? 'var(--danger)' : 'inherit'}">${absentDays > 0 ? absentDays : 0} أيام</span></td>
                 <td data-label="التأخير"><span style="color:${data.lates > 0 ? 'var(--danger)' : 'inherit'}">${data.lates} مرات</span></td>
                 <td data-label="أيام العمل الإضافي"><span style="color:#3b82f6">${data.overtime || 0} أيام</span></td>
-                <td data-label="أيام العمل الإضافي بعد ساعات العمل" data-after-work-hours="${data.afterWorkOvertimeHours.toFixed(2)}"><span style="color:#3b82f6; font-weight:bold;">${formatAfterWorkOvertime(data.afterWorkOvertimeHours)}</span></td>
+                <td data-label="أيام العمل الإضافي بعد ساعات العمل" data-after-work-hours="${data.afterWorkOvertimeHours.toFixed(2)}"><span style="color:#3b82f6; font-weight:bold;">${balance.summary(empId, data.afterWorkOvertimeHours)}</span></td>
                 <td data-label="لم يتم الانصراف"><span style="color:${data.noCheckout > 0 ? '#f59e0b' : 'inherit'}">${data.noCheckout || 0} أيام</span></td>
                 <td data-label="مبلغ العمل الإضافي"><span style="color:#3b82f6">${data.overtimePay.toFixed(2)} ج.م</span></td>
                 <td data-label="بدل الانتقال">${data.totalTransport.toFixed(2)} ج.م</td>
@@ -1819,6 +1796,7 @@ async function generateReport() {
     }
 
     tbody.innerHTML = kpiHtml.join('');
+    renderOvertimeLedger(balance, employeesById, Object.keys(reportAcc));
 
     document.getElementById('kpiTotalLates').innerText = kpiTotalLates;
     document.getElementById('kpiActiveEmp').innerText = kpiActiveEmp;
@@ -1875,6 +1853,9 @@ function exportReportToExcel() {
     const startStr = document.getElementById('reportStartDate').value;
     const endStr = document.getElementById('reportEndDate').value;
     const tbody = document.getElementById('reportsTableBody');
+    if (!generalBalance || generalBalance.start !== startStr || generalBalance.end !== endStr) {
+        return alert('أعد توليد التقرير للفترة المحددة قبل التصدير.');
+    }
 
     if (!tbody || tbody.children.length === 0) {
         alert('لا يوجد بيانات للتصدير. قم بتوليد التقرير أولاً.');
@@ -1953,7 +1934,7 @@ function exportReportToExcel() {
             parseFloat(row['بدل الانتقال'].replace(/[^0-9.]/g, '')) || 0
         ]),
         [''], // Empty row before totals
-        ['الإجمالي', '', totals.daysPresent, totals.daysAbsent, totals.lates, totals.overtime, formatAfterWorkOvertime(totals.afterWorkOvertimeHours), totals.noCheckout, totals.overtimePay, totals.transport]
+        ['الإجمالي', '', totals.daysPresent, totals.daysAbsent, totals.lates, totals.overtime, generalBalance.active ? data.reduce((sum, row) => sum + generalBalance.get(row['ID الموظف']).due, 0) + ' يوم (من ٢٠٢٧)' : formatAfterWorkOvertime(totals.afterWorkOvertimeHours), totals.noCheckout, totals.overtimePay, totals.transport]
     ];
 
     const ws = XLSX.utils.aoa_to_sheet(finalData);
@@ -2117,6 +2098,7 @@ function exportReportToExcel() {
     // Create workbook
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'تقرير الحضور');
+    appendOvertimeSheet(wb, generalBalance, generalBalance.employees);
 
     // Generate filename with date
     const today = getLocalDateKey(new Date());
@@ -2263,6 +2245,10 @@ function exportEmployeeDetailedToExcel() {
     const startStr = document.getElementById('employeeReportStartDate').value;
     const endStr = document.getElementById('employeeReportEndDate').value;
 
+    if (!detailBalance || detailBalance.employeeId !== employeeSelect.value ||
+        detailBalance.balance.start !== startStr || detailBalance.balance.end !== endStr) {
+        return alert('أعد عرض تقرير الموظف للفترة المحددة قبل التصدير.');
+    }
     const tbody = document.getElementById('employeeDetailTableBody');
     if (!tbody || tbody.children.length === 0 || tbody.querySelector('.employee-report-empty')) {
         alert('لا يوجد بيانات للتصدير. قم بعرض التقرير أولاً.');
@@ -2399,6 +2385,7 @@ function exportEmployeeDetailedToExcel() {
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'تقرير الموظف');
+    appendOvertimeSheet(wb, detailBalance.balance, [{ id: employeeSelect.value, name: employeeName }]);
 
     const today = getLocalDateKey(new Date());
     const safeName = employeeName.replace(/[^a-zA-Z0-9\u0600-\u06FF]/g, '_');
@@ -2490,7 +2477,7 @@ function applyExcelSheetStyles(ws, lastColIndex, headerRowIndex, summaryRowIndic
 }
 
 // Helper: Compute detailed KPIs and day-by-day rows for one employee
-function computeEmployeeDetailedExportData(employee, recordsForEmp, leavesForEmp, startDate, endDate, startStr, endStr, weekendDays, holidayDatesSet, workingDaysCount) {
+function computeEmployeeDetailedExportData(employee, recordsForEmp, leavesForEmp, startDate, endDate, startStr, endStr, weekendDays, holidayDatesSet, workingDaysCount, balance) {
     const sortedRecords = [...recordsForEmp].sort((a, b) => new Date(b.checkIn) - new Date(a.checkIn));
     const presentDates = new Set();
     const lateDates = new Set();
@@ -2516,7 +2503,7 @@ function computeEmployeeDetailedExportData(employee, recordsForEmp, leavesForEmp
         if (record.status === 'late') lateDates.add(dateKey);
         if (isOvertimeDay) overtimeDates.add(dateKey);
         if (record.status === 'no_checkout') noCheckoutDates.add(dateKey);
-        if (record.status !== 'no_checkout') {
+        if (dateKey < AfterWork.FIRST && record.status !== 'no_checkout') {
             afterWorkOvertimeHours += calculateOvertimeHours(record.checkIn, record.checkOut);
         }
 
@@ -2574,7 +2561,6 @@ function computeEmployeeDetailedExportData(employee, recordsForEmp, leavesForEmp
                     else if (record.checkOut) checkOutText = formatCairoTime(record.checkOut);
 
                     const statusMeta = getStatusMeta(record.status, dateKey);
-                    const isAfterWork = record.status !== 'no_checkout' && calculateOvertimeHours(record.checkIn, record.checkOut) > 0;
                     const currentTransport = getCurrentTransportPrice(record);
 
                     rows.push([
@@ -2583,7 +2569,7 @@ function computeEmployeeDetailedExportData(employee, recordsForEmp, leavesForEmp
                         checkInText,
                         checkOutText,
                         statusMeta.text,
-                        isAfterWork ? 'نعم ✓' : '-',
+                        balance.label(record),
                         `${currentTransport.toFixed(2)} ج.م`
                     ]);
                 });
@@ -2606,7 +2592,7 @@ function computeEmployeeDetailedExportData(employee, recordsForEmp, leavesForEmp
         daysAbsent,
         lateCount: lateDates.size,
         overtimeDays,
-        afterWorkOvertimeDays: formatAfterWorkOvertime(afterWorkOvertimeHours),
+        afterWorkOvertimeDays: balance.summary(employee.id, afterWorkOvertimeHours),
         noCheckoutCount: noCheckoutDates.size,
         leaveRequestsCount: leavesForEmp.length,
         overtimePay,
@@ -2648,29 +2634,7 @@ async function exportAllEmployeesDetailedToExcel() {
     if (loader) loader.classList.remove('hidden');
 
     try {
-        // Fetch historical archive if start date is older than 365 days
-        const retentionCutoff = new Date();
-        retentionCutoff.setDate(retentionCutoff.getDate() - 365);
-        if (startDate < retentionCutoff) {
-            const res = await fetch(API_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'getAttendance',
-                    startDate: startStr,
-                    endDate: endStr,
-                    includeArchive: true
-                })
-            });
-            const result = await res.json();
-            if (result.success && Array.isArray(result.data)) {
-                const attMap = new Map();
-                allAttendanceData.forEach(r => attMap.set(r.id || `${r.employeeId}_${r.checkIn}`, r));
-                result.data.forEach(r => attMap.set(r.id || `${r.employeeId}_${r.checkIn}`, r));
-                allAttendanceData = Array.from(attMap.values());
-            }
-        }
-
+        if (!await loadReportHistory(startStr, endStr)) return;
         const weekendDays = getWeekendDaysFromSettings();
         const holidayDatesSet = new Set();
         allOfficialHolidays.forEach(h => {
@@ -2704,7 +2668,8 @@ async function exportAllEmployeesDetailedToExcel() {
         );
 
         const wb = XLSX.utils.book_new();
-        const usedSheetNames = new Set();
+        const balance = AfterWork.calculate(allAttendanceData, startStr, endStr);
+        const usedSheetNames = new Set(['رصيد الإضافي']);
         const summaryHeaders = [
             'ID الموظف', 'اسم الموظف', 'أيام الحضور', 'أيام الغياب', 'أيام التأخير',
             'أيام العمل الإضافي', 'إضافي بعد ساعات العمل', 'لم يتم الانصراف',
@@ -2725,7 +2690,7 @@ async function exportAllEmployeesDetailedToExcel() {
                 endStr,
                 weekendDays,
                 holidayDatesSet,
-                workingDaysCount
+                workingDaysCount, balance
             );
 
             summaryRows.push([
@@ -2786,6 +2751,7 @@ async function exportAllEmployeesDetailedToExcel() {
         applyExcelSheetStyles(summaryWs, summaryHeaders.length - 1, 3, []);
 
         XLSX.utils.book_append_sheet(wb, summaryWs, summarySheetName);
+        appendOvertimeSheet(wb, balance, sortedEmployees);
         employeeSheets.forEach(({ name, ws }) => {
             XLSX.utils.book_append_sheet(wb, ws, name);
         });
@@ -5248,3 +5214,45 @@ document.addEventListener('click', (e) => {
         }
     }
 });
+function renderOvertimeLedger(balance, employeesById, ids) {
+    const panel = document.getElementById('overtimeLedger');
+    const list = document.getElementById('overtimeBalances');
+    list.textContent = '';
+    panel.hidden = !balance.active;
+    if (!balance.active) return;
+
+    // Keep balances visible even when the employee has no attendance this month.
+    const selected = new Set(ids);
+    for (const [id, value] of balance.summaries) {
+        if (value.opening) selected.add(id);
+    }
+    balance.employees = Array.from(selected, id => ({ id, name: (employeesById.get(id) || {}).name || id }));
+    const render = () => {
+        if (list.childElementCount || !panel.open) return;
+        const fragment = document.createDocumentFragment();
+        for (const employee of balance.employees) {
+            const card = document.createElement('section');
+            card.className = 'ot-balance';
+            AfterWork.display(card, balance, employee.id);
+            card.querySelector('h3').textContent = employee.name + ' · ' + employee.id;
+            fragment.appendChild(card);
+        }
+        list.appendChild(fragment);
+    };
+    panel.ontoggle = render;
+    render();
+}
+
+function appendOvertimeSheet(workbook, balance, employees) {
+    if (!balance.active) return;
+    const rows = [
+        ['الإضافي بعد ساعات العمل | ' + balance.from + ' — ' + balance.end],
+        ['رقم الموظف', 'اسم الموظف', ...AfterWork.headers],
+        ...employees.map(emp => [emp.id, emp.name, ...AfterWork.values(balance.get(emp.id))])
+    ];
+    const sheet = XLSX.utils.aoa_to_sheet(rows);
+    sheet['!cols'] = [18, 30, 22, 26, 26, 20, 26, 22].map(wch => ({ wch }));
+    sheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }];
+    sheet['!freeze'] = { xSplit: 0, ySplit: 2 };
+    XLSX.utils.book_append_sheet(workbook, sheet, 'رصيد الإضافي');
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hr-attendance-cache-v5';
+const CACHE_NAME = 'hr-attendance-cache-v6';
 
 // Static assets to cache immediately on installation
 const CRITICAL_ASSETS = [
@@ -10,12 +10,13 @@ const CRITICAL_ASSETS = [
   '/assets/global.css?v=1.3',
   '/assets/interface.css',
   '/assets/libraries.js',
+  '/assets/after-work.js?v=1',
   '/assets/app_icon.png',
   '/employee/index.html',
-  '/employee/app.js?v=3.0',
+  '/employee/app.js?v=3.1',
   '/employee/biometric-manager.js?v=3.0',
   '/hr/index.html',
-  '/hr/app.js?v=3.0'
+  '/hr/app.js?v=3.1'
 ];
 
 // Face models use the cache-first fetch handler only when the camera is needed.

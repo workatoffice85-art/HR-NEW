@@ -2498,6 +2498,7 @@ async function fetchMyReports() {
     const status = document.getElementById('reportStatus');
     function displayReport(message, visible) {
         status.textContent = message;
+        if (!visible) document.getElementById('myOvertimeBalance').hidden = true;
         document.getElementById('reportSummary').classList.toggle('hidden', !visible);
         document.getElementById('reportDetails').classList.toggle('hidden', !visible);
     }
@@ -2506,7 +2507,8 @@ async function fetchMyReports() {
     displayReport('جارٍ تحميل تقرير الحضور…', false);
     const employeeId = currentUser.id;
 
-    const cacheKeyReports = `my_reports_${currentUser.id}_${monthVal}`;
+    const historyStart = AfterWork.historyStart(monthVal + '-01', monthVal + '-31');
+    const cacheKeyReports = `my_reports_v2_${currentUser.id}_${monthVal}`;
     const cachedReports = AppCache.get(cacheKeyReports);
 
     let hasCache = false;
@@ -2527,7 +2529,7 @@ async function fetchMyReports() {
 
         // Fetch attendance, employee data, and leave requests in parallel
         const [attRes, empRes, leaveRes, allowRes] = await Promise.all([
-            fetch(`${API_URL}?action=getAttendance&employeeId=${currentUser.id}`),
+            fetch(`${API_URL}?action=getAttendance&employeeId=${encodeURIComponent(employeeId)}&startDate=${historyStart}&reportHistory=1`),
             fetch(`${API_URL}?action=getEmployees`),
             fetch(`${API_URL}?action=getLeaveRequests&employeeId=${currentUser.id}`),
             fetch(`${API_URL}?action=getAllowanceRequests&employeeId=${currentUser.id}`)
@@ -2634,6 +2636,9 @@ function renderMyReports(data, monthStr) {
     const now = new Date();
     const weekendDays = getWeekendDaysFromSettings();
 
+    const balance = AfterWork.calculate(data, monthStr + '-01', monthStr + '-31');
+    AfterWork.display(document.getElementById('myOvertimeBalance'), balance, currentUser.id);
+
     // 1. Get all present days in this month
     const presentRecords = data.filter(record => {
         const recordDateStr = record.checkIn ? record.checkIn.slice(0, 7) : ''; // YYYY-MM
@@ -2738,7 +2743,7 @@ function renderMyReports(data, monthStr) {
     // Add Present Records
     presentRecords.forEach(record => {
         const dateKey = record.checkIn ? record.checkIn.slice(0, 10) : null;
-        const afterWorkHours = dateKey && record.status !== 'no_checkout'
+        const afterWorkHours = !balance.active && dateKey && record.status !== 'no_checkout'
             ? calculateOvertimeHours(record.checkIn, record.checkOut)
             : 0;
         totalAfterWorkHours += afterWorkHours;
@@ -2755,7 +2760,7 @@ function renderMyReports(data, monthStr) {
             date: record.checkIn, // Keep as ISO string
             checkIn: record.checkIn,
             checkOut: record.checkOut,
-            isAfterWorkOvertime: afterWorkHours > 0,
+            afterWorkLabel: balance.label(record),
             siteName: record.siteName || '-',
             status: record.status, // 'present' or 'late'
             type: 'entry'
@@ -2825,7 +2830,7 @@ function renderMyReports(data, monthStr) {
                 checkOutDisplay = formatCairoTime(item.checkOut);
             }
 
-            const afterWorkDisplay = item.isAfterWorkOvertime ? `<span style="color:#60a5fa; font-weight: bold;">نعم ✓</span>` : '-';
+            const afterWorkDisplay = item.afterWorkLabel;
 
             reportRows += `
                 <tr style="border-bottom: 1px solid var(--card-border);">
@@ -2880,7 +2885,7 @@ function renderMyReports(data, monthStr) {
     if (elTotalOvertime) elTotalOvertime.innerText = totalOvertime;
 
     const elTotalAfterWorkOvertimeDays = document.getElementById('empTotalAfterWorkOvertimeDays');
-    if (elTotalAfterWorkOvertimeDays) elTotalAfterWorkOvertimeDays.innerText = formatAfterWorkOvertime(totalAfterWorkHours);
+    if (elTotalAfterWorkOvertimeDays) elTotalAfterWorkOvertimeDays.innerText = balance.summary(currentUser.id, totalAfterWorkHours);
 
     const elTotalNoCheckout = document.getElementById('empTotalNoCheckout');
     if (elTotalNoCheckout) elTotalNoCheckout.innerText = totalNoCheckout;
